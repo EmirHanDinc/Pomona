@@ -1,8 +1,7 @@
-﻿
-using System;
+﻿using System;
 using System.IO;
 
-namespace VMManager
+namespace VMManager.Models
 {
     public class VirtualMachine
     {
@@ -17,17 +16,40 @@ namespace VMManager
         public bool AudioEnabled { get; set; }
         public bool NetworkEnabled { get; set; }
 
+        /// <summary>vm.toml bulundu ve okunabildi.</summary>
+        public bool HasConfig { get; set; }
+
+        /// <summary>Disk dosyasının ana makinede kapladığı boyut.</summary>
+        public long? DiskFileBytes { get; set; }
+
+        /// <summary>Yapılandırma okunamadıysa hata açıklaması.</summary>
+        public string? LoadError { get; set; }
+
         public string MemoryDisplay =>
-            $"{MemoryMiB / 1024.0:0.#} GB";
+            MemoryMiB > 0 ? $"{MemoryMiB / 1024.0:0.#} GB" : "—";
 
         public string CpuDisplay =>
-            $"{CPUs} vCPU";
+            CPUs > 0 ? $"{CPUs} vCPU" : "—";
+
+        public string DiskDisplay
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(Disk))
+                    return "—";
+
+                return DiskFileBytes is long bytes
+                    ? $"{Disk} · {bytes / (1024.0 * 1024 * 1024):0.#} GB"
+                    : Disk;
+            }
+        }
 
         public static VirtualMachine FromFolder(string folder)
         {
             var vm = new VirtualMachine
             {
-                FolderPath = folder
+                FolderPath = folder,
+                Name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder))
             };
 
             string configPath = Path.Combine(folder, "vm.toml");
@@ -35,16 +57,17 @@ namespace VMManager
             if (!File.Exists(configPath))
                 return vm;
 
+            // Basit okuyucu: genel amaçlı bir TOML ayrıştırıcısı değildir.
             string section = "";
 
-            foreach (string originalLine in File.ReadAllLines(configPath))
+            foreach (string originalLine in ReadSharedLines(configPath))
             {
                 string line = originalLine.Trim();
 
-                if (line.Length == 0 || line.StartsWith("#"))
+                if (line.Length == 0 || line.StartsWith('#'))
                     continue;
 
-                if (line.StartsWith("[") && line.EndsWith("]"))
+                if (line.StartsWith('[') && line.EndsWith(']'))
                 {
                     section = line[1..^1];
                     continue;
@@ -62,7 +85,8 @@ namespace VMManager
                 switch ($"{section}.{key}")
                 {
                     case ".name":
-                        vm.Name = value;
+                        if (!string.IsNullOrWhiteSpace(value))
+                            vm.Name = value;
                         break;
                     case ".profile":
                         vm.Profile = value;
@@ -95,10 +119,43 @@ namespace VMManager
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(vm.Name))
-                vm.Name = Path.GetFileName(folder);
+            vm.HasConfig = true;
+            vm.DiskFileBytes = TryGetFileSize(folder, vm.Disk);
 
             return vm;
+        }
+
+        // Dosyayı, altyapının yazmasını engellemeyecek şekilde salt okunur açar.
+        private static string[] ReadSharedLines(string path)
+        {
+            using var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
+
+            using var reader = new StreamReader(stream);
+
+            return reader.ReadToEnd().Split('\n');
+        }
+
+        // Yalnızca dosya bilgisine bakar; disk dosyası açılmaz.
+        private static long? TryGetFileSize(string folder, string disk)
+        {
+            if (string.IsNullOrWhiteSpace(disk))
+                return null;
+
+            try
+            {
+                var info = new FileInfo(Path.Combine(folder, disk));
+                return info.Exists ? info.Length : null;
+            }
+            catch (Exception ex) when (
+                ex is IOException or UnauthorizedAccessException
+                    or ArgumentException or NotSupportedException)
+            {
+                return null;
+            }
         }
     }
 }

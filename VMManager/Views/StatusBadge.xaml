@@ -1,0 +1,33 @@
+<UserControl x:Class="VMManager.Views.StatusBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <!-- DataContext: VirtualMachineViewModel -->
+    <Border CornerRadius="10" Padding="9,4" ToolTip="{Binding StateDetail}">
+        <Border.Style>
+            <Style TargetType="Border">
+                <Setter Property="Background" Value="#3B3324"/>
+                <Setter Property="TextElement.Foreground" Value="{StaticResource Warning}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding State}" Value="Running">
+                        <Setter Property="Background" Value="#15382F"/>
+                        <Setter Property="TextElement.Foreground" Value="{StaticResource Success}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Stopped">
+                        <Setter Property="Background" Value="#283143"/>
+                        <Setter Property="TextElement.Foreground" Value="{StaticResource Neutral}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Error">
+                        <Setter Property="Background" Value="#41232B"/>
+                        <Setter Property="TextElement.Foreground" Value="{StaticResource Danger}"/>
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Width="6" Height="6" Margin="0,0,6,0"
+                     Fill="{Binding Path=(TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}"/>
+            <TextBlock Text="{Binding StateText}" FontSize="9" FontWeight="Bold"/>
+        </StackPanel>
+    </Border>
+</UserControl>
