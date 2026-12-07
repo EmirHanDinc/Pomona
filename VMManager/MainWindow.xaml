@@ -1,0 +1,944 @@
+<Window x:Class="VMManager.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VM Manager"
+        Width="1440" Height="900"
+        MinWidth="1120" MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="#0B1020"
+        Foreground="#E8EDF7"
+        FontFamily="Segoe UI">
+
+    <Window.Resources>
+
+        <SolidColorBrush x:Key="Panel" Color="#131D31"/>
+        <SolidColorBrush x:Key="Line" Color="#263751"/>
+        <SolidColorBrush x:Key="Muted" Color="#8796B0"/>
+        <SolidColorBrush x:Key="TextMain" Color="#E8EDF7"/>
+
+        <!-- TÜM METİNLER -->
+        <Style TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="#E8EDF7"/>
+        </Style>
+
+        <!-- BUTONLAR -->
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="#E8EDF7"/>
+            <Setter Property="Background" Value="#1B2941"/>
+            <Setter Property="BorderBrush" Value="#2A3A56"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="13,10"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd"
+                                        Property="Background"
+                                        Value="#293B5A"/>
+                            </Trigger>
+
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd"
+                                        Property="Opacity"
+                                        Value="0.75"/>
+                            </Trigger>
+
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd"
+                                        Property="Opacity"
+                                        Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- MAVİ BUTON -->
+        <Style x:Key="PrimaryButton"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#7188FF"/>
+            <Setter Property="BorderBrush" Value="#7188FF"/>
+            <Setter Property="Foreground" Value="White"/>
+        </Style>
+
+        <!-- SOL MENÜ -->
+        <Style x:Key="NavButton"
+               TargetType="{x:Type Button}"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#AAB7CC"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="13,12"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+
+        <!-- PANEL -->
+        <Style x:Key="PanelBorder" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="13"/>
+        </Style>
+
+        <!-- LİSTE -->
+        <Style TargetType="{x:Type ListBox}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility"
+                    Value="Disabled"/>
+        </Style>
+
+        <Style TargetType="{x:Type ListBoxItem}">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border x:Name="card"
+                                Background="#17243A"
+                                BorderBrush="#293A56"
+                                BorderThickness="1"
+                                CornerRadius="11"
+                                Padding="15">
+                            <ContentPresenter/>
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="card"
+                                        Property="Background"
+                                        Value="#1D2D48"/>
+                                <Setter TargetName="card"
+                                        Property="BorderBrush"
+                                        Value="#526B98"/>
+                            </Trigger>
+
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="card"
+                                        Property="BorderBrush"
+                                        Value="#7188FF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="245"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- SOL MENÜ -->
+        <Border Grid.Column="0"
+                Background="#0E1526"
+                BorderBrush="#1D2A40"
+                BorderThickness="0,0,1,0">
+
+            <Grid Margin="20,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="25"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="40"
+                            Height="40"
+                            Background="#26365B"
+                            CornerRadius="11">
+                        <TextBlock Text="▦"
+                                   FontSize="22"
+                                   Foreground="#A6B6FF"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
+                    <StackPanel Margin="11,0"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="VM MANAGER"
+                                   FontWeight="Bold"
+                                   FontSize="15"/>
+                        <TextBlock Text="VIRTUALIZATION CONTROL"
+                                   FontSize="8"
+                                   Foreground="#71829F"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2">
+                    <TextBlock Text="ÇALIŞMA ALANI"
+                               FontSize="9"
+                               FontWeight="Bold"
+                               Foreground="#647590"
+                               Margin="7,0,0,9"/>
+
+                    <Button x:Name="OverviewNav"
+                            Style="{StaticResource NavButton}"
+                            Content="▦   Genel Bakış"
+                            Click="OverviewNav_Click"/>
+
+                    <Button x:Name="MachinesNav"
+                            Style="{StaticResource NavButton}"
+                            Content="▣   Sanal Makineler"
+                            Click="MachinesNav_Click"/>
+
+                    <Button x:Name="CreateNav"
+                            Style="{StaticResource NavButton}"
+                            Content="＋   Yeni Makine"
+                            Click="CreateNav_Click"/>
+
+                    <TextBlock Text="YÖNETİM"
+                               FontSize="9"
+                               FontWeight="Bold"
+                               Foreground="#647590"
+                               Margin="7,25,0,9"/>
+
+                    <Button x:Name="SettingsNav"
+                            Style="{StaticResource NavButton}"
+                            Content="⚙   Ayarlar"
+                            Click="SettingsNav_Click"/>
+
+                    <Button x:Name="LogsNav"
+                            Style="{StaticResource NavButton}"
+                            Content="≡   Günlükler"
+                            Click="LogsNav_Click"/>
+                </StackPanel>
+
+                <Border Grid.Row="4"
+                        Background="#131F33"
+                        BorderBrush="#263751"
+                        BorderThickness="1"
+                        CornerRadius="11"
+                        Padding="12">
+                    <StackPanel>
+                        <TextBlock Text="ÇALIŞMA ORTAMI"
+                                   FontSize="9"
+                                   FontWeight="Bold"
+                                   Foreground="#71829F"/>
+
+                        <TextBlock Text=".NET 10 • Windows"
+                                   FontSize="11"
+                                   Margin="0,7,0,0"/>
+
+                        <TextBlock Text="Altyapı durumu henüz doğrulanmadı"
+                                   FontSize="9"
+                                   Foreground="#F4B860"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ANA ALAN -->
+        <Grid Grid.Column="1" Margin="29,24,29,24">
+
+            <!-- GENEL BAKIŞ -->
+            <Grid x:Name="OverviewPage"
+                  Visibility="Visible">
+
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,22">
+                    <TextBlock Text="Genel Bakış"
+                               FontSize="27"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Text="Sanal makinelerinizi tek yerden yönetin."
+                               Foreground="{StaticResource Muted}"
+                               FontSize="12"
+                               Margin="0,6,0,0"/>
+                </StackPanel>
+
+                <!-- İSTATİSTİKLER -->
+                <Grid Grid.Row="1" Margin="0,0,0,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource PanelBorder}"
+                            Padding="16"
+                            Margin="0,0,9,0">
+                        <StackPanel>
+                            <TextBlock Text="TOPLAM SANAL MAKİNE"
+                                       FontSize="9"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock x:Name="OverviewTotal"
+                                       Text="0"
+                                       FontSize="29"
+                                       FontWeight="Bold"
+                                       Margin="0,7,0,0"/>
+                            <TextBlock Text="Bulunan makine"
+                                       FontSize="9"
+                                       Foreground="#71829F"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1"
+                            Style="{StaticResource PanelBorder}"
+                            Padding="16"
+                            Margin="4,0">
+                        <StackPanel>
+                            <TextBlock Text="ÇALIŞAN MAKİNELER"
+                                       FontSize="9"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="—"
+                                       FontSize="29"
+                                       FontWeight="Bold"
+                                       Foreground="#48D6A0"
+                                       Margin="0,7,0,0"/>
+                            <TextBlock Text="Canlı durum bağlantısı gerekli"
+                                       FontSize="9"
+                                       Foreground="#71829F"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2"
+                            Style="{StaticResource PanelBorder}"
+                            Padding="16"
+                            Margin="4,0">
+                        <StackPanel>
+                            <TextBlock Text="DURDURULAN MAKİNELER"
+                                       FontSize="9"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock Text="—"
+                                       FontSize="29"
+                                       FontWeight="Bold"
+                                       Foreground="#F4B860"
+                                       Margin="0,7,0,0"/>
+                            <TextBlock Text="Canlı durum bağlantısı gerekli"
+                                       FontSize="9"
+                                       Foreground="#71829F"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="3"
+                            Style="{StaticResource PanelBorder}"
+                            Padding="16"
+                            Margin="9,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="AYRILAN BELLEK"
+                                       FontSize="9"
+                                       Foreground="{StaticResource Muted}"/>
+                            <TextBlock x:Name="OverviewMemory"
+                                       Text="0 GB"
+                                       FontSize="29"
+                                       FontWeight="Bold"
+                                       Margin="0,7,0,0"/>
+                            <TextBlock Text="Bulunan VM yapılandırmaları"
+                                       FontSize="9"
+                                       Foreground="#71829F"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ALT ALAN -->
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2.1*"/>
+                        <ColumnDefinition Width="1*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource PanelBorder}"
+                            Padding="17"
+                            Margin="0,0,11,0">
+
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top"
+                                  Margin="0,0,0,13">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel>
+                                    <TextBlock Text="Sanal Makineler"
+                                               FontSize="17"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock Text="Envanter özeti"
+                                               FontSize="10"
+                                               Foreground="{StaticResource Muted}"
+                                               Margin="0,4,0,0"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal">
+                                    <Button Content="+ Konum Ekle"
+                                            Click="AddLocation_Click"
+                                            Margin="0,0,7,0"/>
+
+                                    <Button Content="↻ Tara"
+                                            Style="{StaticResource PrimaryButton}"
+                                            Click="ScanButton_Click"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock x:Name="ScanStatus"
+                                       DockPanel.Dock="Top"
+                                       Text="Henüz tarama yapılmadı."
+                                       Foreground="#9BAAC0"
+                                       FontSize="10"
+                                       Margin="0,0,0,10"/>
+
+                            <ListBox x:Name="VmList"
+                                     SelectionChanged="VmList_SelectionChanged">
+
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="39"
+                                                            Height="39"
+                                                            Background="#293B60"
+                                                            CornerRadius="9">
+                                                        <TextBlock Text="▣"
+                                                                   FontSize="19"
+                                                                   Foreground="#A6B6FF"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Border>
+
+                                                    <StackPanel Margin="12,0"
+                                                                VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}"
+                                                                   FontSize="14"
+                                                                   FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Profile}"
+                                                                   FontSize="10"
+                                                                   Foreground="{StaticResource Muted}"
+                                                                   Margin="0,3,0,0"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <Border Grid.Column="1"
+                                                        Background="#3B3324"
+                                                        CornerRadius="5"
+                                                        Padding="8,5">
+                                                    <TextBlock Text="DURUM BİLİNMİYOR"
+                                                               FontSize="8"
+                                                               Foreground="#F4C477"/>
+                                                </Border>
+                                            </Grid>
+
+                                            <Grid Grid.Row="1"
+                                                  Margin="0,13,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel>
+                                                    <TextBlock Text="İŞLEMCİ"
+                                                               FontSize="8"
+                                                               Foreground="{StaticResource Muted}"/>
+                                                    <TextBlock Text="{Binding CpuDisplay}"
+                                                               FontSize="11"
+                                                               Margin="0,4,0,0"/>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="BELLEK"
+                                                               FontSize="8"
+                                                               Foreground="{StaticResource Muted}"/>
+                                                    <TextBlock Text="{Binding MemoryDisplay}"
+                                                               FontSize="11"
+                                                               Margin="0,4,0,0"/>
+                                                </StackPanel>
+
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="GRAFİK"
+                                                               FontSize="8"
+                                                               Foreground="{StaticResource Muted}"/>
+                                                    <TextBlock Text="{Binding Graphics}"
+                                                               FontSize="11"
+                                                               Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <Border Grid.Row="2"
+                                                    Background="#111B2C"
+                                                    CornerRadius="6"
+                                                    Padding="9"
+                                                    Margin="0,12,0,0">
+                                                <TextBlock Text="{Binding FolderPath}"
+                                                           FontSize="9"
+                                                           Foreground="#8292AC"
+                                                           TextWrapping="Wrap"/>
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- SAĞ PANEL -->
+                    <StackPanel Grid.Column="1">
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="17"
+                                Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Sistem Kaynakları"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"/>
+
+                                <TextBlock Text="Canlı sistem ölçümleri henüz bağlanmadı."
+                                           FontSize="10"
+                                           Foreground="{StaticResource Muted}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,10,0,0"
+                                           LineHeight="16"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="17">
+                            <StackPanel>
+                                <TextBlock Text="Hızlı İşlemler"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"/>
+
+                                <Button Content="＋  Yeni Makine"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,13,0,0"
+                                        Click="CreateNav_Click"/>
+
+                                <Button Content="▣  Makine Listesi"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,8,0,0"
+                                        Click="MachinesNav_Click"/>
+
+                                <Button Content="↻  Yeniden Tara"
+                                        HorizontalAlignment="Stretch"
+                                        Margin="0,8,0,0"
+                                        Click="ScanButton_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- SANAL MAKİNELER -->
+            <Grid x:Name="MachinesPage"
+                  Visibility="Collapsed">
+
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel>
+                        <TextBlock Text="Sanal Makineler"
+                                   FontSize="27"
+                                   FontWeight="Bold"/>
+                        <TextBlock Text="Sistemde bulunan sanal makineler."
+                                   Foreground="{StaticResource Muted}"
+                                   FontSize="12"
+                                   Margin="0,6,0,0"/>
+                    </StackPanel>
+
+                    <Button Grid.Column="1"
+                            Content="↻ Tara"
+                            Style="{StaticResource PrimaryButton}"
+                            Click="ScanButton_Click"/>
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Style="{StaticResource PanelBorder}"
+                        Padding="18">
+                    <DockPanel>
+                        <TextBlock x:Name="MachinePageStatus"
+                                   DockPanel.Dock="Top"
+                                   Text="Makine listesi tarama ile doldurulur."
+                                   FontSize="10"
+                                   Foreground="{StaticResource Muted}"
+                                   Margin="0,0,0,12"/>
+
+                        <ListBox x:Name="VmListAll"
+                                 SelectionChanged="VmListAll_SelectionChanged">
+
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="15"
+                                                       FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding FolderPath}"
+                                                       FontSize="10"
+                                                       Foreground="{StaticResource Muted}"
+                                                       Margin="0,5,0,0"/>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CpuDisplay}"
+                                                       Margin="0,0,20,0"/>
+                                            <TextBlock Text="{Binding MemoryDisplay}"
+                                                       Margin="0,0,20,0"/>
+                                            <TextBlock Text="Detayları Gör  ›"
+                                                       Foreground="#9EAEFF"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- MAKİNE DETAYLARI -->
+            <Grid x:Name="DetailsPage"
+                  Visibility="Collapsed">
+
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="0,0,0,18">
+                    <Button Content="‹  Sanal Makinelere Dön"
+                            Click="MachinesNav_Click"
+                            HorizontalAlignment="Left"
+                            Padding="10,7"
+                            Margin="0,0,0,14"/>
+
+                    <TextBlock x:Name="DetailName"
+                               Text="Makine Detayları"
+                               FontSize="27"
+                               FontWeight="Bold"/>
+
+                    <TextBlock x:Name="DetailSubtitle"
+                               Text="Yapılandırma bilgileri"
+                               FontSize="11"
+                               Foreground="{StaticResource Muted}"
+                               Margin="0,5,0,0"/>
+                </StackPanel>
+
+                <ScrollViewer Grid.Row="1"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="20"
+                                Margin="0,0,0,13">
+                            <StackPanel>
+                                <TextBlock Text="GENEL BİLGİLER"
+                                           FontSize="10"
+                                           Foreground="{StaticResource Muted}"
+                                           FontWeight="Bold"/>
+
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel>
+                                        <TextBlock Text="Profil"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock x:Name="DetailProfile"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,5,0,14"/>
+
+                                        <TextBlock Text="Grafik altyapısı"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock x:Name="DetailGraphics"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,5,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Durum"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock Text="Doğrulanmadı"
+                                                   Foreground="#F4C477"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,5,0,14"/>
+
+                                        <TextBlock Text="Çözünürlük"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock x:Name="DetailResolution"
+                                                   FontSize="14"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="20"
+                                Margin="0,0,0,13">
+                            <StackPanel>
+                                <TextBlock Text="DONANIM YAPILANDIRMASI"
+                                           FontSize="10"
+                                           Foreground="{StaticResource Muted}"
+                                           FontWeight="Bold"/>
+
+                                <Grid Margin="0,15,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel>
+                                        <TextBlock Text="İŞLEMCİ"
+                                                   FontSize="9"
+                                                   Foreground="{StaticResource Muted}"/>
+                                        <TextBlock x:Name="DetailCpu"
+                                                   FontSize="19"
+                                                   FontWeight="Bold"
+                                                   Margin="0,5,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="BELLEK"
+                                                   FontSize="9"
+                                                   Foreground="{StaticResource Muted}"/>
+                                        <TextBlock x:Name="DetailMemory"
+                                                   FontSize="19"
+                                                   FontWeight="Bold"
+                                                   Margin="0,5,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="DİSK DOSYASI"
+                                                   FontSize="9"
+                                                   Foreground="{StaticResource Muted}"/>
+                                        <TextBlock x:Name="DetailDisk"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,7,0,0"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="20"
+                                Margin="0,0,0,13">
+                            <StackPanel>
+                                <TextBlock Text="AYGITLAR"
+                                           FontSize="10"
+                                           Foreground="{StaticResource Muted}"
+                                           FontWeight="Bold"/>
+
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel>
+                                        <TextBlock Text="Ses"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock x:Name="DetailAudio"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,4,0,0"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Ağ"
+                                                   Foreground="{StaticResource Muted}"
+                                                   FontSize="10"/>
+                                        <TextBlock x:Name="DetailNetwork"
+                                                   FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource PanelBorder}"
+                                Padding="20">
+                            <StackPanel>
+                                <TextBlock Text="MAKİNE KONUMU"
+                                           FontSize="10"
+                                           Foreground="{StaticResource Muted}"
+                                           FontWeight="Bold"/>
+                                <TextBlock x:Name="DetailPath"
+                                           FontSize="11"
+                                           Foreground="#C4CEE0"
+                                           TextWrapping="Wrap"
+                                           Margin="0,9,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- YENİ MAKİNE -->
+            <Grid x:Name="CreatePage"
+                  Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Yeni Makine"
+                               FontSize="27"
+                               FontWeight="Bold"/>
+
+                    <Border Style="{StaticResource PanelBorder}"
+                            Padding="24"
+                            Margin="0,22,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Sanal makine oluşturma sihirbazı"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"/>
+
+                            <TextBlock
+                                Text="Bu ekranın görsel iskeleti hazır. İşletim sistemi seçimi, kaynak ayırma, disk oluşturma ve yapılandırma adımları backend aşamasında bağlanacak."
+                                TextWrapping="Wrap"
+                                Foreground="{StaticResource Muted}"
+                                FontSize="12"
+                                Margin="0,10,0,0"
+                                LineHeight="19"/>
+
+                            <Border Background="#3B3324"
+                                    CornerRadius="6"
+                                    Padding="9,6"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,18,0,0">
+                                <TextBlock Text="İŞLEVLER HENÜZ BAĞLANMADI"
+                                           FontSize="9"
+                                           Foreground="#F4C477"
+                                           FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- AYARLAR -->
+            <Grid x:Name="SettingsPage"
+                  Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Ayarlar"
+                               FontSize="27"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Text="VM Manager uygulama tercihleri ve tarama konumları."
+                               Foreground="{StaticResource Muted}"
+                               FontSize="12"
+                               Margin="0,6,0,20"/>
+
+                    <Border Style="{StaticResource PanelBorder}"
+                            Padding="20">
+                        <StackPanel>
+                            <TextBlock Text="TARAMA KONUMU YÖNETİMİ"
+                                       FontSize="10"
+                                       Foreground="{StaticResource Muted}"
+                                       FontWeight="Bold"/>
+
+                            <TextBlock Text="Klasör ekleme işlemi mevcut tarama altyapısına bağlıdır."
+                                       Foreground="#AAB7CC"
+                                       FontSize="11"
+                                       Margin="0,9,0,14"/>
+
+                            <Button Content="+ Yeni Tarama Konumu Ekle"
+                                    Click="AddLocation_Click"
+                                    HorizontalAlignment="Left"/>
+
+                            <Button Content="Kayıtlı Konumları Tara"
+                                    Click="ScanButton_Click"
+                                    HorizontalAlignment="Left"
+                                    Margin="0,9,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- GÜNLÜKLER -->
+            <Grid x:Name="LogsPage"
+                  Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Günlükler"
+                               FontSize="27"
+                               FontWeight="Bold"/>
+
+                    <Border Style="{StaticResource PanelBorder}"
+                            Padding="20"
+                            Margin="0,20,0,0">
+                        <TextBlock
+                            Text="Uygulama ve sanal makine günlükleri backend günlükleme sistemi bağlandığında burada listelenecek."
+                            TextWrapping="Wrap"
+                            FontSize="12"
+                            Foreground="{StaticResource Muted}"/>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+        </Grid>
+    </Grid>
+</Window>
