@@ -28,6 +28,8 @@
                     </StackPanel>
                 </DockPanel>
 
+                <views:MachineActions Margin="0,0,0,13"/>
+
                 <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
                     <StackPanel>
                         <TextBlock Text="GENEL BİLGİLER" Style="{StaticResource SectionLabel}"/>

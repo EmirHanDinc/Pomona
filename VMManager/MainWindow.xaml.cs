@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -25,7 +25,13 @@ namespace VMManager
                 new VmScanner(),
                 new ReimsCtlClient(AppPaths.ReimsCtl),
                 PickFolder,
-                ShowWarning);
+                ShowWarning,
+                Confirm,
+                new CreateOptions(
+                    AppPaths.VmDirectory,
+                    AppPaths.InstallerDirectories,
+                    HostResources.Read,
+                    PickInstaller));
 
             DataContext = viewModel;
 
@@ -35,6 +41,22 @@ namespace VMManager
             {
                 await viewModel.InitializeAsync();
                 statusTimer.Start();
+            };
+
+            Closing += (_, e) =>
+            {
+                if (!viewModel.Create.IsRunning)
+                    return;
+
+                if (Confirm("Makine oluşturma sürüyor. Kapatırsanız iptal edilir ve yarım " +
+                            "dosyalar kalabilir. Yine de kapatılsın mı?"))
+                {
+                    viewModel.Create.Cancel();
+                }
+                else
+                {
+                    e.Cancel = true;
+                }
             };
 
             Closed += (_, _) => statusTimer.Stop();
@@ -50,6 +72,27 @@ namespace VMManager
 
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         }
+
+        private string? PickInstaller()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "macOS installer dosyasını seç",
+                Filter = "Installer imajı (*.img;*.dmg)|*.img;*.dmg"
+            };
+
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        }
+
+        // Varsayılan düğme "Hayır": yanlışlıkla Enter'a basmak işlem başlatmaz.
+        private bool Confirm(string message) =>
+            MessageBox.Show(
+                this,
+                message,
+                "VM Manager",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
 
         private void ShowWarning(string message) =>
             MessageBox.Show(

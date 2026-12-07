@@ -119,22 +119,7 @@
             <!-- YENİ MAKİNE -->
             <Grid Style="{StaticResource PageRoot}"
                   Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Create}}">
-                <StackPanel>
-                    <TextBlock Text="Yeni Makine" Style="{StaticResource PageTitle}"/>
-                    <Border Style="{StaticResource PanelBorder}" Padding="24" Margin="0,22,0,0">
-                        <StackPanel>
-                            <TextBlock Text="Sanal makine oluşturma sihirbazı"
-                                       FontSize="16" FontWeight="SemiBold"/>
-                            <TextBlock Text="Bu ekranın görsel iskeleti hazır. İşletim sistemi seçimi, kaynak ayırma, disk oluşturma ve yapılandırma adımları sonraki aşamalarda bağlanacak."
-                                       Style="{StaticResource PageSubtitle}" Margin="0,10,0,0"/>
-                            <Border Background="#3B3324" CornerRadius="6" Padding="9,6"
-                                    HorizontalAlignment="Left" Margin="0,18,0,0">
-                                <TextBlock Text="İŞLEVLER HENÜZ BAĞLANMADI" FontSize="9" FontWeight="Bold"
-                                           Foreground="{StaticResource Warning}"/>
-                            </Border>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                <views:CreateView DataContext="{Binding Create}"/>
             </Grid>
 
             <!-- AYARLAR -->

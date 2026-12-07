@@ -7,6 +7,7 @@ namespace VMManager.ViewModels
     {
         private VmState state;
         private int? pid;
+        private VmOperation? operation;
 
         public VirtualMachineViewModel(VirtualMachine model)
         {
@@ -27,6 +28,29 @@ namespace VMManager.ViewModels
         public string AudioDisplay => Toggle(Model.AudioEnabled);
         public string NetworkDisplay => Toggle(Model.NetworkEnabled);
         public string? LoadError => Model.LoadError;
+
+        /// <summary>reims-ctl'in bildirdiği ad; komutlar bu adla çalışır.</summary>
+        public string? ReimsName { get; private set; }
+
+        public string? OperationText => operation?.Text;
+        public bool IsBusy => operation != null;
+        public bool CanCancelWait => operation?.IsWaitingForShutdown == true;
+
+        public bool CanStart => !IsBusy && ReimsName != null && State == VmState.Stopped;
+        public bool CanStop => !IsBusy && ReimsName != null && State == VmState.Running;
+
+        // Kapanma beklenirken de güç kesilebilir.
+        public bool CanForceStop =>
+            ReimsName != null && State == VmState.Running &&
+            (!IsBusy || CanCancelWait);
+
+        public void SetOperation(VmOperation? value)
+        {
+            operation = value;
+            OnPropertyChanged(nameof(OperationText));
+            OnPropertyChanged(nameof(IsBusy));
+            OnPropertyChanged(nameof(CanCancelWait));
+        }
 
         public VmState State
         {
@@ -60,6 +84,8 @@ namespace VMManager.ViewModels
         /// <summary>null: reims-ctl bu makine için bilgi vermedi.</summary>
         public void Apply(VmRuntimeStatus? status)
         {
+            ReimsName = status?.Name;
+
             if (pid != status?.Pid)
             {
                 pid = status?.Pid;

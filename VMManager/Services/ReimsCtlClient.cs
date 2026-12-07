@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -11,7 +12,7 @@ using VMManager.Models;
 
 namespace VMManager.Services
 {
-    public sealed record VmRuntimeStatus(VmState State, int? Pid);
+    public sealed record VmRuntimeStatus(string Name, VmState State, int? Pid);
 
     /// <summary>
     /// Durum sorgusunun sonucu. Error doluysa sorgu başarısızdır.
@@ -21,17 +22,38 @@ namespace VMManager.Services
         IReadOnlyDictionary<string, VmRuntimeStatus> ByDirectory,
         string? Error);
 
-    public interface IVmStatusSource
+    public enum VmAction
     {
-        Task<StatusQueryResult> GetStatesAsync();
+        Start,
+        /// <summary>Misafirden kapanmasını ister ve süre sınırı olmadan bekler.</summary>
+        Shutdown,
+        /// <summary>Gücü hemen keser.</summary>
+        ForceStop
     }
 
-    /// <summary>
-    /// reims-ctl ile konuşur. Yalnızca salt okunur "list --json" komutunu çalıştırır.
-    /// </summary>
-    public class ReimsCtlClient : IVmStatusSource
+    public sealed record CommandResult(bool Success, string? Error);
+
+    public interface IVmBackend
     {
-        private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+        Task<StatusQueryResult> GetStatesAsync();
+
+        /// <summary>
+        /// İptal edilirse yalnızca bekleyen reims-ctl süreci sonlandırılır
+        /// ve OperationCanceledException fırlatılır.
+        /// </summary>
+        Task<CommandResult> RunAsync(VmAction action, string name, CancellationToken cancellation);
+
+        /// <summary>
+        /// Yeni makine oluşturur (başlatmaz). Çıktı satırları progress'e iletilir.
+        /// </summary>
+        Task<CommandResult> CreateAsync(
+            CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation);
+    }
+
+    /// <summary>reims-ctl ile konuşur.</summary>
+    public class ReimsCtlClient : IVmBackend
+    {
+        private static readonly TimeSpan QueryTimeout = TimeSpan.FromSeconds(10);
 
         private readonly string executable;
 
@@ -40,12 +62,118 @@ namespace VMManager.Services
             this.executable = executable;
         }
 
-        public Task<StatusQueryResult> GetStatesAsync() => Task.Run(QueryAsync);
+        public static string[] ArgumentsFor(VmAction action, string name) => action switch
+        {
+            VmAction.Start => new[] { "start", name },
+            // --timeout 0 olmadan reims-ctl süre dolunca gücü keser.
+            VmAction.Shutdown => new[] { "stop", name, "--timeout", "0" },
+            VmAction.ForceStop => new[] { "stop", name, "--force" },
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
+        };
 
-        private async Task<StatusQueryResult> QueryAsync()
+        public static string[] ArgumentsFor(CreateVmRequest request)
+        {
+            var arguments = new List<string>
+            {
+                "create", request.Name,
+                "--cpus", request.Cpus.ToString(CultureInfo.InvariantCulture),
+                "--memory", request.MemoryGiB.ToString(CultureInfo.InvariantCulture) + "G",
+                "--disk-size", request.DiskGiB.ToString(CultureInfo.InvariantCulture) + "G",
+                "--graphics", request.Graphics,
+                "--resolution", request.Resolution,
+                "--audio", request.Audio ? "true" : "false",
+                "--network", request.Network ? "true" : "false"
+            };
+
+            if (request.InstallerPath != null)
+            {
+                arguments.Add("--installer");
+                arguments.Add(request.InstallerPath);
+            }
+            else
+            {
+                arguments.Add("--macos");
+                arguments.Add(request.MacOsVersion!);
+
+                if (request.Offline)
+                    arguments.Add("--offline");
+            }
+
+            return arguments.ToArray();
+        }
+
+        public async Task<CommandResult> CreateAsync(
+            CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation)
+        {
+            try
+            {
+                // --start verilmediği için süreç ağacında QEMU yoktur;
+                // iptalde indirme yardımcıları da birlikte sonlandırılır.
+                ProcessOutput output = await ExecuteAsync(
+                    ArgumentsFor(request), cancellation, progress, killTree: true);
+
+                return output.ExitCode == 0
+                    ? new CommandResult(true, null)
+                    : new CommandResult(false, Describe(output));
+            }
+            catch (Exception ex) when (IsLaunchError(ex))
+            {
+                return new CommandResult(false, "reims-ctl çalıştırılamadı: " + ex.Message);
+            }
+        }
+
+        public async Task<StatusQueryResult> GetStatesAsync()
+        {
+            using var timeout = new CancellationTokenSource(QueryTimeout);
+
+            try
+            {
+                ProcessOutput output = await ExecuteAsync(
+                    new[] { "list", "--json" }, timeout.Token);
+
+                return output.ExitCode == 0
+                    ? Parse(output.StandardOutput)
+                    : Failure(Describe(output));
+            }
+            catch (OperationCanceledException)
+            {
+                return Failure("reims-ctl zamanında yanıt vermedi.");
+            }
+            catch (Exception ex) when (IsLaunchError(ex))
+            {
+                return Failure("reims-ctl çalıştırılamadı: " + ex.Message);
+            }
+        }
+
+        public async Task<CommandResult> RunAsync(
+            VmAction action, string name, CancellationToken cancellation)
+        {
+            try
+            {
+                ProcessOutput output = await ExecuteAsync(
+                    ArgumentsFor(action, name), cancellation);
+
+                return output.ExitCode == 0
+                    ? new CommandResult(true, null)
+                    : new CommandResult(false, Describe(output));
+            }
+            catch (Exception ex) when (IsLaunchError(ex))
+            {
+                return new CommandResult(false, "reims-ctl çalıştırılamadı: " + ex.Message);
+            }
+        }
+
+        private sealed record ProcessOutput(
+            int ExitCode, string StandardOutput, string StandardError);
+
+        private Task<ProcessOutput> ExecuteAsync(
+            string[] arguments,
+            CancellationToken cancellation,
+            IProgress<string>? progress = null,
+            bool killTree = false) => Task.Run(async () =>
         {
             if (!File.Exists(executable))
-                return Failure("reims-ctl bulunamadı: " + executable);
+                throw new FileNotFoundException("reims-ctl bulunamadı: " + executable);
 
             var startInfo = new ProcessStartInfo(executable)
             {
@@ -53,47 +181,114 @@ namespace VMManager.Services
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                RedirectStandardInput = progress != null,
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
-            startInfo.ArgumentList.Add("list");
-            startInfo.ArgumentList.Add("--json");
+
+            foreach (string argument in arguments)
+                startInfo.ArgumentList.Add(argument);
+
+            cancellation.ThrowIfCancellationRequested();
+
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Süreç başlatılamadı.");
+
+            // Beklenmedik bir soru sorulursa süreç takılmasın.
+            if (progress != null)
+                process.StandardInput.Close();
+
+            var output = new StringBuilder();
+            var error = new StringBuilder();
+
+            Task readers = Task.WhenAll(
+                CollectAsync(process.StandardOutput, output, progress),
+                CollectAsync(process.StandardError, error, progress));
 
             try
             {
-                using var process = Process.Start(startInfo)
-                    ?? throw new InvalidOperationException("Süreç başlatılamadı.");
+                await process.WaitForExitAsync(cancellation);
+            }
+            catch (OperationCanceledException)
+            {
+                // start/stop için yalnızca reims-ctl sonlandırılır; ağaç (QEMU) değil.
+                process.Kill(killTree);
+                throw;
+            }
 
-                using var cancellation = new CancellationTokenSource(Timeout);
+            // "start" sonrası QEMU çıktı borularını açık tutabilir:
+            // akışın kapanmasını sınırsız bekleme.
+            await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(1)));
 
-                Task<string> output = process.StandardOutput.ReadToEndAsync(cancellation.Token);
-                Task<string> error = process.StandardError.ReadToEndAsync(cancellation.Token);
+            return new ProcessOutput(process.ExitCode, Snapshot(output), Snapshot(error));
+        });
 
-                try
+        private static async Task CollectAsync(
+            StreamReader reader, StringBuilder target, IProgress<string>? progress)
+        {
+            var buffer = new char[4096];
+            var line = new StringBuilder();
+
+            try
+            {
+                int read;
+
+                while ((read = await reader.ReadAsync(buffer, 0, buffer.Length)) > 0)
                 {
-                    await process.WaitForExitAsync(cancellation.Token);
+                    lock (target)
+                        target.Append(buffer, 0, read);
 
-                    if (process.ExitCode != 0)
+                    if (progress == null)
+                        continue;
+
+                    foreach (char c in buffer.AsSpan(0, read))
                     {
-                        return Failure(
-                            $"reims-ctl hata verdi (kod {process.ExitCode}): {(await error).Trim()}");
+                        if (c is not ('\r' or '\n'))
+                        {
+                            line.Append(c);
+                        }
+                        else if (line.Length > 0)
+                        {
+                            progress.Report(line.ToString());
+                            line.Clear();
+                        }
                     }
-
-                    return Parse(await output);
-                }
-                catch (OperationCanceledException)
-                {
-                    // Yalnızca kendi başlattığımız sorgu süreci sonlandırılır.
-                    process.Kill();
-                    return Failure("reims-ctl zamanında yanıt vermedi.");
                 }
             }
             catch (Exception ex) when (
-                ex is Win32Exception or InvalidOperationException or IOException)
+                ex is IOException or ObjectDisposedException or OperationCanceledException)
             {
-                return Failure("reims-ctl çalıştırılamadı: " + ex.Message);
+                // Süreç kapatıldıktan sonra akışın kesilmesi beklenen bir durum.
             }
         }
+
+        private static string Snapshot(StringBuilder text)
+        {
+            lock (text)
+                return text.ToString();
+        }
+
+        private static string Describe(ProcessOutput output)
+        {
+            string message = output.StandardError.Trim();
+
+            if (message.Length == 0)
+                message = output.StandardOutput.Trim();
+
+            // Hata sonrasındaki uzun örnek listesi kullanıcıya gösterilmez.
+            int examples = message.IndexOf("\nExamples:", StringComparison.Ordinal);
+
+            if (examples > 0)
+                message = message[..examples].Trim();
+
+            if (message.Length > 1500)
+                message = "…" + message[^1500..];
+
+            return $"reims-ctl hata verdi (kod {output.ExitCode}): {message}";
+        }
+
+        private static bool IsLaunchError(Exception ex) =>
+            ex is Win32Exception or InvalidOperationException or IOException;
 
         public static StatusQueryResult Parse(string json)
         {
@@ -107,8 +302,9 @@ namespace VMManager.Services
                 foreach (JsonElement item in document.RootElement.EnumerateArray())
                 {
                     string? directory = item.GetProperty("dir").GetString();
+                    string? name = item.GetProperty("name").GetString();
 
-                    if (string.IsNullOrWhiteSpace(directory))
+                    if (string.IsNullOrWhiteSpace(directory) || string.IsNullOrWhiteSpace(name))
                         continue;
 
                     // Tanımadığımız bir durum metni "Bilinmiyor" sayılır.
@@ -126,7 +322,7 @@ namespace VMManager.Services
                             : null;
 
                     states[Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))] =
-                        new VmRuntimeStatus(state, pid);
+                        new VmRuntimeStatus(name, state, pid);
                 }
             }
             catch (Exception ex) when (

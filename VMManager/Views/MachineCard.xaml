@@ -84,25 +84,11 @@
             <!-- Boşluklara ve pasif butonlara tıklamak ayrıntı sayfasını açmaz. -->
             <DockPanel Margin="0,12,0,0" Background="Transparent" Cursor="Arrow"
                        MouseLeftButtonDown="Actions_MouseLeftButtonDown">
-                <Button DockPanel.Dock="Right" Content="⚙  Ayarlar" Padding="12,7"
+                <Button DockPanel.Dock="Right" Content="⚙  Ayarlar" Padding="12,7" VerticalAlignment="Top"
                         ToolTip="Yapılandırma ayrıntılarını görüntüle"
                         Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                         CommandParameter="{Binding}"/>
-
-                <StackPanel Orientation="Horizontal">
-                    <StackPanel.Resources>
-                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                            <Setter Property="IsEnabled" Value="False"/>
-                            <Setter Property="Padding" Value="12,7"/>
-                            <Setter Property="Margin" Value="0,0,7,0"/>
-                            <Setter Property="ToolTip" Value="Makine işlemleri sonraki aşamada etkinleşecek"/>
-                            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
-                        </Style>
-                    </StackPanel.Resources>
-                    <Button Content="▶  Başlat"/>
-                    <Button Content="■  Durdur"/>
-                    <Button Content="↻  Yeniden Başlat"/>
-                </StackPanel>
+                <views:MachineActions/>
             </DockPanel>
         </StackPanel>
     </Border>

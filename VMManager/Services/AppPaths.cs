@@ -23,10 +23,22 @@ namespace VMManager.Services
         public static string ReimsCtl =>
             Path.Combine(WsmDirectory, "cache", "cargo", "bin", "reims-ctl.exe");
 
+        private static string ReimsData =>
+            Path.Combine(UserProfile, ".local", "share", "reims-ctl");
+
+        /// <summary>reims-ctl'in yeni makineleri oluşturduğu varsayılan klasör.</summary>
+        public static string VmDirectory => Path.Combine(ReimsData, "vms");
+
+        public static string[] InstallerDirectories => new[]
+        {
+            Path.Combine(WsmDirectory, "runtime", "reims-ctl", "installers"),
+            Path.Combine(ReimsData, "installers")
+        };
+
         public static string[] DefaultScanLocations => new[]
         {
             Path.Combine(WsmDirectory, "runtime", "reims-ctl", "vms"),
-            Path.Combine(UserProfile, ".local", "share", "reims-ctl", "vms")
+            VmDirectory
         };
     }
 }

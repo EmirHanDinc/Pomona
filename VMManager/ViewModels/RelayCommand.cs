@@ -6,9 +6,9 @@ namespace VMManager.ViewModels
     public class RelayCommand : ICommand
     {
         private readonly Action<object?> execute;
-        private readonly Func<bool>? canExecute;
+        private readonly Func<object?, bool>? canExecute;
 
-        public RelayCommand(Action<object?> execute, Func<bool>? canExecute = null)
+        public RelayCommand(Action<object?> execute, Func<object?, bool>? canExecute = null)
         {
             this.execute = execute;
             this.canExecute = canExecute;
@@ -20,7 +20,7 @@ namespace VMManager.ViewModels
             remove => CommandManager.RequerySuggested -= value;
         }
 
-        public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+        public bool CanExecute(object? parameter) => canExecute?.Invoke(parameter) ?? true;
 
         public void Execute(object? parameter) => execute(parameter);
     }
