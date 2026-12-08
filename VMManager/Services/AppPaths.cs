@@ -20,14 +20,15 @@ namespace VMManager.Services
         public static string ScanLocationsFile =>
             Path.Combine(LocalAppData, "VMManager", "scan-locations.txt");
 
-        public static string ReimsCtl =>
-            Path.Combine(WsmDirectory, "cache", "cargo", "bin", "reims-ctl.exe");
+        public static string ReimsCtl => ComponentLocator.CreateDefault().Find().ReimsCtl;
 
         private static string ReimsData =>
             Path.Combine(UserProfile, ".local", "share", "reims-ctl");
 
         /// <summary>reims-ctl'in yeni makineleri oluşturduğu varsayılan klasör.</summary>
         public static string VmDirectory => Path.Combine(ReimsData, "vms");
+
+        public static string QemuImg => ComponentLocator.CreateDefault().Find().QemuImg;
 
         public static string[] InstallerDirectories => new[]
         {

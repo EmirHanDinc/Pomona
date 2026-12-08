@@ -14,6 +14,34 @@
             <Setter Property="Margin" Value="0,0,14,14"/>
         </Style>
 
+        <Style x:Key="OsCard" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,10,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Card" Width="154" Padding="14,11" CornerRadius="10" BorderThickness="1"
+                                Background="{StaticResource Inset}" BorderBrush="{StaticResource Line}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource LineHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Card" Property="Background" Value="{StaticResource CardHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Card" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Message" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
@@ -37,6 +65,58 @@
             <StackPanel MaxWidth="860" HorizontalAlignment="Left">
 
                 <StackPanel IsEnabled="{Binding IsEditable}">
+                    <Border Style="{StaticResource PanelBorder}" Padding="20,20,10,16" Margin="0,0,0,13">
+                        <StackPanel>
+                            <TextBlock Text="İŞLETİM SİSTEMİ" Style="{StaticResource SectionLabel}"
+                                       Margin="0,0,0,12"/>
+
+                            <RadioButton GroupName="Source" Content="Apple'dan indir"
+                                         IsChecked="{Binding UseDownload}" Margin="0,0,0,12"/>
+
+                            <ListBox ItemsSource="{Binding OsChoices}" SelectedValuePath="Version"
+                                     SelectedValue="{Binding MacOsVersion}" IsEnabled="{Binding UseDownload}"
+                                     ItemContainerStyle="{StaticResource OsCard}">
+                                <!-- Varsayılan şablon pasifken beyaz zemin çizer. -->
+                                <ListBox.Template>
+                                    <ControlTemplate TargetType="ListBox">
+                                        <ItemsPresenter/>
+                                    </ControlTemplate>
+                                </ListBox.Template>
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" Style="{StaticResource FieldValue}"
+                                                       Foreground="{StaticResource TextMain}"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Label}"
+                                                       Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <CheckBox Content="Çevrimdışı installer indir (13–20 GB). Seçili değilse yaklaşık 1 GB indirilir, kalanı kurulum sırasında gelir."
+                                      IsChecked="{Binding Offline}" IsEnabled="{Binding UseDownload}"
+                                      Margin="0,2,0,16"/>
+
+                            <RadioButton GroupName="Source" Content="Bilgisayarımdaki installer dosyasını kullan"
+                                         IsChecked="{Binding UseInstallerFile}"/>
+                            <DockPanel Margin="22,8,10,10" IsEnabled="{Binding UseInstallerFile}">
+                                <Button DockPanel.Dock="Right" Content="Gözat…" Margin="8,0,0,0"
+                                        Command="{Binding BrowseCommand}"/>
+                                <TextBox Text="{Binding InstallerPath, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="{Binding InstallerPath}"/>
+                            </DockPanel>
+
+                            <TextBlock Text="reims-ctl yalnızca macOS kurar; Windows ve Linux desteklenmez."
+                                       Style="{StaticResource Label}"/>
+                        </StackPanel>
+                    </Border>
+
                     <Border Style="{StaticResource PanelBorder}" Padding="20,20,6,6" Margin="0,0,0,13">
                         <StackPanel>
                             <TextBlock Text="GENEL VE DONANIM" Style="{StaticResource SectionLabel}"
@@ -46,11 +126,6 @@
                                     <TextBlock Text="Makine adı" Style="{StaticResource FieldLabel}"/>
                                     <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}"
                                              MaxLength="64"/>
-                                </StackPanel>
-                                <StackPanel Style="{StaticResource Field}">
-                                    <TextBlock Text="İşletim sistemi / profil" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="macOS · q35-x86_64" Style="{StaticResource FieldValue}"
-                                               Margin="0,7,0,0"/>
                                 </StackPanel>
                                 <StackPanel Style="{StaticResource Field}">
                                     <TextBlock Text="İşlemci (vCPU)" Style="{StaticResource FieldLabel}"/>
@@ -84,31 +159,6 @@
                         </StackPanel>
                     </Border>
 
-                    <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
-                        <StackPanel>
-                            <TextBlock Text="KURULUM KAYNAĞI" Style="{StaticResource SectionLabel}"
-                                       Margin="0,0,0,12"/>
-
-                            <RadioButton GroupName="Source" Content="Bilgisayarımdaki installer dosyası"
-                                         IsChecked="{Binding UseInstallerFile}"/>
-                            <DockPanel Margin="22,8,0,14" IsEnabled="{Binding UseInstallerFile}">
-                                <Button DockPanel.Dock="Right" Content="Gözat…" Margin="8,0,0,0"
-                                        Command="{Binding BrowseCommand}"/>
-                                <TextBox Text="{Binding InstallerPath, UpdateSourceTrigger=PropertyChanged}"
-                                         ToolTip="{Binding InstallerPath}"/>
-                            </DockPanel>
-
-                            <RadioButton GroupName="Source" Content="Apple'dan indir"
-                                         IsChecked="{Binding UseDownload}"/>
-                            <StackPanel Orientation="Horizontal" Margin="22,8,0,0"
-                                        IsEnabled="{Binding UseDownload}">
-                                <ComboBox Width="160" ItemsSource="{Binding MacOsChoices}"
-                                          SelectedItem="{Binding MacOsVersion}"/>
-                                <CheckBox Content="Çevrimdışı installer (13–20 GB)" IsChecked="{Binding Offline}"
-                                          Margin="16,0,0,0" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
 
                 <TextBlock Text="{Binding ValidationMessage, TargetNullValue=''}"

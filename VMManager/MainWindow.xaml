@@ -100,12 +100,27 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
                         <Button DockPanel.Dock="Right" Content="↻ Tara" VerticalAlignment="Top"
                                 Style="{StaticResource PrimaryButton}" Command="{Binding ScanCommand}"/>
+                        <Button DockPanel.Dock="Right" Content="Yedekten Geri Yükle" VerticalAlignment="Top"
+                                Margin="0,0,9,0" Command="{Binding Manage.ToggleRestoreCommand}"/>
                         <StackPanel>
                             <TextBlock Text="Sanal Makineler" Style="{StaticResource PageTitle}"/>
                             <TextBlock Text="Sistemde bulunan sanal makineler."
                                        Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
                     </DockPanel>
+                    <views:RestoreView DockPanel.Dock="Top" Margin="0,0,0,16"
+                                       DataContext="{Binding Manage}">
+                        <views:RestoreView.Style>
+                            <Style TargetType="views:RestoreView">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowRestore}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </views:RestoreView.Style>
+                    </views:RestoreView>
                     <views:MachineList/>
                 </DockPanel>
             </Grid>

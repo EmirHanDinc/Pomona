@@ -24,14 +24,15 @@ namespace VMManager
                 ScanLocationStore.CreateDefault(),
                 new VmScanner(),
                 new ReimsCtlClient(AppPaths.ReimsCtl),
-                PickFolder,
+                () => PickFolder("Sanal makinelerin bulunduğu klasörü seç"),
                 ShowWarning,
                 Confirm,
                 new CreateOptions(
                     AppPaths.VmDirectory,
                     AppPaths.InstallerDirectories,
                     HostResources.Read,
-                    PickInstaller));
+                    PickInstaller),
+                new ManageOptions(AppPaths.QemuImg, PickFolder));
 
             DataContext = viewModel;
 
@@ -45,6 +46,14 @@ namespace VMManager
 
             Closing += (_, e) =>
             {
+                // Kopyalama veya disk işlemi yarıda kesilmesin.
+                if (viewModel.Manage.IsRunning)
+                {
+                    ShowWarning("Bir yönetim işlemi sürüyor. Bitmesini bekleyin veya iptal edin.");
+                    e.Cancel = true;
+                    return;
+                }
+
                 if (!viewModel.Create.IsRunning)
                     return;
 
@@ -62,11 +71,13 @@ namespace VMManager
             Closed += (_, _) => statusTimer.Stop();
         }
 
-        private string? PickFolder()
+        public void ShowCreatePage() => viewModel.CurrentPage = Page.Create;
+
+        private string? PickFolder(string title)
         {
             var dialog = new OpenFolderDialog
             {
-                Title = "Sanal makinelerin bulunduğu klasörü seç",
+                Title = title,
                 Multiselect = false
             };
 

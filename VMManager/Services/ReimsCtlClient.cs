@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -48,6 +49,11 @@ namespace VMManager.Services
         /// </summary>
         Task<CommandResult> CreateAsync(
             CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation);
+
+        /// <summary>QEMU başlatmayan yönetim komutları (set, eject, delete, create).</summary>
+        Task<CommandResult> ManageAsync(
+            IReadOnlyList<string> arguments, IProgress<string> progress,
+            CancellationToken cancellation);
     }
 
     /// <summary>reims-ctl ile konuşur.</summary>
@@ -102,15 +108,20 @@ namespace VMManager.Services
             return arguments.ToArray();
         }
 
-        public async Task<CommandResult> CreateAsync(
-            CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation)
+        public Task<CommandResult> CreateAsync(
+            CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation) =>
+            ManageAsync(ArgumentsFor(request), progress, cancellation);
+
+        public async Task<CommandResult> ManageAsync(
+            IReadOnlyList<string> arguments, IProgress<string> progress,
+            CancellationToken cancellation)
         {
             try
             {
                 // --start verilmediği için süreç ağacında QEMU yoktur;
                 // iptalde indirme yardımcıları da birlikte sonlandırılır.
                 ProcessOutput output = await ExecuteAsync(
-                    ArgumentsFor(request), cancellation, progress, killTree: true);
+                    arguments.ToArray(), cancellation, progress, killTree: true);
 
                 return output.ExitCode == 0
                     ? new CommandResult(true, null)

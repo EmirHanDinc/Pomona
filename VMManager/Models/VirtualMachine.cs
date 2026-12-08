@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace VMManager.Models
@@ -24,6 +25,9 @@ namespace VMManager.Models
 
         /// <summary>Yapılandırma okunamadıysa hata açıklaması.</summary>
         public string? LoadError { get; set; }
+
+        /// <summary>vm.toml'daki tüm değerler; anahtar "bölüm.ad" biçimindedir.</summary>
+        public Dictionary<string, string> Settings { get; } = new();
 
         public string MemoryDisplay =>
             MemoryMiB > 0 ? $"{MemoryMiB / 1024.0:0.#} GB" : "—";
@@ -81,6 +85,8 @@ namespace VMManager.Models
                 string value = line[(separator + 1)..].Trim();
 
                 value = value.Trim('"', '\'');
+
+                vm.Settings[$"{section}.{key}"] = value;
 
                 switch ($"{section}.{key}")
                 {

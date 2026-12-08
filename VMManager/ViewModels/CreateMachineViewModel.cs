@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using VMManager.Models;
@@ -10,12 +9,11 @@ using VMManager.Services;
 
 namespace VMManager.ViewModels
 {
+    /// <summary>Seçilebilen işletim sistemi. Version, reims-ctl'in --macos değeridir.</summary>
+    public record OsChoice(string Version, string Title, string Detail);
+
     public class CreateMachineViewModel : ViewModelBase
     {
-        // reims-ctl kuralı: 1-64 harf, rakam, '-', '_' veya '.'; '-' ve '.' ile başlayamaz.
-        private static readonly Regex NamePattern =
-            new(@"^[A-Za-z0-9_][A-Za-z0-9_.\-]{0,63}\z");
-
         private const int MinimumDiskGiB = 40;
         private const int MaximumDiskGiB = 4000;
         private const int LogLines = 8;
@@ -42,7 +40,7 @@ namespace VMManager.ViewModels
         private string resolution = "1920x1080";
         private bool audio = true;
         private bool network = true;
-        private bool useDownload;
+        private bool useDownload = true;
         private string installerPath = "";
         private string macOsVersion = "tahoe";
         private bool offline;
@@ -108,8 +106,15 @@ namespace VMManager.ViewModels
         public string[] GraphicsChoices { get; } = { "reims-vgpu", "vmware-svga" };
         public string[] ResolutionChoices { get; } =
             { "1280x720", "1600x900", "1920x1080", "2560x1440" };
-        public string[] MacOsChoices { get; } =
-            { "latest", "tahoe", "sequoia", "sonoma", "ventura" };
+        // reims-ctl yalnızca macOS kurar.
+        public OsChoice[] OsChoices { get; } =
+        {
+            new("latest", "En yeni macOS", "Apple'daki son sürüm"),
+            new("tahoe", "macOS Tahoe", "Sürüm 26"),
+            new("sequoia", "macOS Sequoia", "Sürüm 15"),
+            new("sonoma", "macOS Sonoma", "Sürüm 14"),
+            new("ventura", "macOS Ventura", "Sürüm 13")
+        };
 
         public string Name { get => name; set => Change(ref name, value); }
         public int Cpus { get => cpus; set => Change(ref cpus, value); }
@@ -168,21 +173,8 @@ namespace VMManager.ViewModels
         {
             get
             {
-                if (Name.Length == 0)
-                    return "Makine adını yazın.";
-
-                if (!NamePattern.IsMatch(Name))
-                    return "Ad en fazla 64 karakter olmalı; yalnızca İngilizce harf, rakam, " +
-                           "'-', '_' ve '.' içerebilir, '-' veya '.' ile başlayamaz.";
-
-                if (Name.Contains("backup", StringComparison.OrdinalIgnoreCase))
-                    return "Adında \"backup\" geçen klasörler taramada gizlenir; başka bir ad seçin.";
-
-                if (existingNames().Contains(Name, StringComparer.OrdinalIgnoreCase) ||
-                    Directory.Exists(TargetFolder) || File.Exists(TargetFolder))
-                {
-                    return "Bu adda bir makine veya klasör zaten var.";
-                }
+                if (VmNames.Problem(Name, existingNames(), TargetFolder) is string problem)
+                    return problem;
 
                 if (!int.TryParse(DiskSizeText, out int disk) ||
                     disk < MinimumDiskGiB || disk > MaximumDiskGiB)
@@ -306,9 +298,9 @@ namespace VMManager.ViewModels
                     $"\"{request.Name}\" oluşturuldu. Sanal Makineler sayfasından başlatabilirsiniz.\n\n" +
                     "macOS kurulumu:\n" +
                     "1. Makineyi başlatın; installer macOS Kurtarma ekranını açar.\n" +
-                    "2. Disk İzlencesi'nde en büyük \"QEMU HARDDISK\" diskini APFS olarak silin.\n" +
+                    "2. Disk İzlencesi'nde en büyük sanal diski (\"QEMU HARDDISK\" veya \"QEMU NVMe\") APFS olarak silin.\n" +
                     "3. Disk İzlencesi'ni kapatıp macOS'i yeniden yükle seçeneğini seçin.\n" +
-                    $"4. Kurulum bitince installer'ı çıkarın: reims-ctl eject {request.Name}";
+                    "4. Kurulum bitince makinenin Yönetim sekmesinden installer'ı çıkarın.";
             }
             catch (OperationCanceledException)
             {

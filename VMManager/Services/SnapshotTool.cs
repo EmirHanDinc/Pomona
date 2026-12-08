@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace VMManager.Services
+{
+    public sealed record SnapshotInfo(string Name, DateTime Date)
+    {
+        public override string ToString() => $"{Name} · {Date:g}";
+    }
+
+    public enum SnapshotAction { Create, Apply, Delete }
+
+    /// <summary>
+    /// qcow2 iç anlık görüntüleri (qemu-img). Windows'ta QEMU dosya kilidi
+    /// kullanmadığı için çağıran, makinenin durduğunu doğrulamak zorundadır.
+    /// </summary>
+    public class SnapshotTool
+    {
+        private readonly string executable;
+
+        public SnapshotTool(string executable)
+        {
+            this.executable = executable;
+        }
+
+        public async Task<IReadOnlyList<SnapshotInfo>> ListAsync(string disk)
+        {
+            string json = await RunAsync("info", "--output=json", disk);
+            var snapshots = new List<SnapshotInfo>();
+
+            using JsonDocument document = JsonDocument.Parse(json);
+
+            if (document.RootElement.TryGetProperty("snapshots", out JsonElement items))
+            {
+                foreach (JsonElement item in items.EnumerateArray())
+                {
+                    snapshots.Add(new SnapshotInfo(
+                        item.GetProperty("name").GetString() ?? "",
+                        DateTimeOffset
+                            .FromUnixTimeSeconds(item.GetProperty("date-sec").GetInt64())
+                            .LocalDateTime));
+                }
+            }
+
+            return snapshots;
+        }
+
+        public Task ChangeAsync(SnapshotAction action, string disk, string name)
+        {
+            string flag = action switch
+            {
+                SnapshotAction.Create => "-c",
+                SnapshotAction.Apply => "-a",
+                SnapshotAction.Delete => "-d",
+                _ => throw new ArgumentOutOfRangeException(nameof(action))
+            };
+
+            return RunAsync("snapshot", flag, name, disk);
+        }
+
+        // İptal edilmez: yarıda kesilen yazma disk imajını bozabilir.
+        private Task<string> RunAsync(params string[] arguments) => Task.Run(async () =>
+        {
+            if (!File.Exists(executable))
+                throw new IOException("qemu-img bulunamadı: " + executable);
+
+            var startInfo = new ProcessStartInfo(executable)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+
+            foreach (string argument in arguments)
+                startInfo.ArgumentList.Add(argument);
+
+            try
+            {
+                using Process process = Process.Start(startInfo)
+                    ?? throw new IOException("qemu-img başlatılamadı.");
+
+                Task<string> output = process.StandardOutput.ReadToEndAsync();
+                Task<string> error = process.StandardError.ReadToEndAsync();
+
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                    throw new IOException("qemu-img hata verdi: " + (await error).Trim());
+
+                return await output;
+            }
+            catch (Win32Exception ex)
+            {
+                throw new IOException("qemu-img çalıştırılamadı: " + ex.Message, ex);
+            }
+        });
+    }
+}

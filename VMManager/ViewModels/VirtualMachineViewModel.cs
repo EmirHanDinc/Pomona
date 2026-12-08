@@ -32,6 +32,8 @@ namespace VMManager.ViewModels
         /// <summary>reims-ctl'in bildirdiği ad; komutlar bu adla çalışır.</summary>
         public string? ReimsName { get; private set; }
 
+        public int? Pid => pid;
+
         public string? OperationText => operation?.Text;
         public bool IsBusy => operation != null;
         public bool CanCancelWait => operation?.IsWaitingForShutdown == true;

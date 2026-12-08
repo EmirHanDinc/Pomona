@@ -63,7 +63,8 @@ namespace VMManager.ViewModels
             Func<string?> pickFolder,
             Action<string> showWarning,
             Func<string, bool> confirm,
-            CreateOptions create)
+            CreateOptions create,
+            ManageOptions? manage = null)
         {
             this.locations = locations;
             this.scanner = scanner;
@@ -72,6 +73,8 @@ namespace VMManager.ViewModels
             this.showWarning = showWarning;
             this.confirm = confirm;
             readHost = () => create.ReadHost(create.VmDirectory);
+
+            Details = new DetailsViewModel(showWarning);
 
             Create = new CreateMachineViewModel(
                 backend,
@@ -83,6 +86,18 @@ namespace VMManager.ViewModels
                 confirm,
                 KnownNames,
                 MachineCreatedAsync);
+
+            Manage = new ManageViewModel(
+                backend,
+                manage ?? new ManageOptions("", _ => null),
+                create.VmDirectory,
+                create.PickInstaller,
+                showWarning,
+                confirm,
+                KnownNames,
+                () => Machines,
+                RunManagedAsync,
+                ScanAsync);
 
             StartCommand = MachineCommand(StartAsync, m => m.CanStart);
             ShutdownCommand = MachineCommand(ShutdownAsync, m => m.CanStop);
@@ -110,7 +125,13 @@ namespace VMManager.ViewModels
             {
                 if (p is VirtualMachineViewModel machine)
                 {
-                    SelectedMachine = machine;
+                    // Aynı makine yeniden açılırsa dosyalar tekrar okunur.
+                    if (SelectedMachine == machine)
+                        _ = Details.Show(machine);
+                    else
+                        SelectedMachine = machine;
+
+                    Details.Sample();
                     CurrentPage = Page.Details;
                 }
             });
@@ -121,6 +142,8 @@ namespace VMManager.ViewModels
 
         public ObservableCollection<VirtualMachineViewModel> Machines { get; } = new();
         public CreateMachineViewModel Create { get; }
+        public DetailsViewModel Details { get; }
+        public ManageViewModel Manage { get; }
 
         public RelayCommand NavigateCommand { get; }
         public RelayCommand OpenDetailsCommand { get; }
@@ -145,7 +168,14 @@ namespace VMManager.ViewModels
         public VirtualMachineViewModel? SelectedMachine
         {
             get => selectedMachine;
-            private set => Set(ref selectedMachine, value);
+            private set
+            {
+                if (Set(ref selectedMachine, value))
+                {
+                    _ = Details.Show(value);
+                    Manage.Show(value);
+                }
+            }
         }
 
         public string ScanStatus
@@ -322,6 +352,7 @@ namespace VMManager.ViewModels
             }
 
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            Details.Sample();
 
             RunningCount = ok
                 ? Machines.Count(m => m.State == VmState.Running).ToString()
@@ -347,6 +378,40 @@ namespace VMManager.ViewModels
                 .Concat(Machines.Select(m => m.Name));
 
         private Task MachineCreatedAsync() => ScanAsync();
+
+        // Yönetim işlemi sürerken makine kilitlidir: başlatma düğmeleri kapanır.
+        private async Task<bool> RunManagedAsync(
+            VirtualMachineViewModel machine, string text, bool mustBeStopped,
+            Func<string, Task<bool>> action)
+        {
+            string path = machine.FolderPath;
+
+            if (operations.ContainsKey(path))
+                return false;
+
+            var operation = new VmOperation(text);
+            Begin(path, operation);
+
+            try
+            {
+                await FreshStatusAsync();
+
+                VmRuntimeStatus? status = CurrentState(path);
+
+                if (status == null || (mustBeStopped && status.State != VmState.Stopped))
+                {
+                    showWarning(
+                        $"{machine.Name}: işlem yapılmadı. Makinenin durduğu doğrulanamadı.");
+                    return false;
+                }
+
+                return await action(status.Name);
+            }
+            finally
+            {
+                End(path, operation);
+            }
+        }
 
         // MAKİNE İŞLEMLERİ
 
