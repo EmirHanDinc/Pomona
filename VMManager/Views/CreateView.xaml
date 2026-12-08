@@ -17,21 +17,21 @@
         <Style x:Key="OsCard" TargetType="ListBoxItem">
             <Setter Property="Margin" Value="0,0,10,10"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource TextMain}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border x:Name="Card" Width="154" Padding="14,11" CornerRadius="10" BorderThickness="1"
-                                Background="{StaticResource Inset}" BorderBrush="{StaticResource Line}">
+                                Background="{DynamicResource Inset}" BorderBrush="{DynamicResource Line}">
                             <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource LineHover}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource LineHover}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Accent}"/>
-                                <Setter TargetName="Card" Property="Background" Value="{StaticResource CardHover}"/>
+                                <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource CardHover}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Card" Property="Opacity" Value="0.45"/>
@@ -91,7 +91,7 @@
                                     <DataTemplate>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" Style="{StaticResource FieldValue}"
-                                                       Foreground="{StaticResource TextMain}"/>
+                                                       Foreground="{DynamicResource TextMain}"/>
                                             <TextBlock Text="{Binding Detail}" Style="{StaticResource Label}"
                                                        Margin="0,4,0,0"/>
                                         </StackPanel>
@@ -162,9 +162,9 @@
                 </StackPanel>
 
                 <TextBlock Text="{Binding ValidationMessage, TargetNullValue=''}"
-                           Style="{StaticResource Message}" Foreground="{StaticResource Neutral}"/>
+                           Style="{StaticResource Message}" Foreground="{DynamicResource Neutral}"/>
                 <TextBlock Text="{Binding Advice, TargetNullValue=''}"
-                           Style="{StaticResource Message}" Foreground="{StaticResource Warning}"/>
+                           Style="{StaticResource Message}" Foreground="{DynamicResource Warning}"/>
                 <TextBlock Text="{Binding TargetFolder, StringFormat=Klasör: {0}}"
                            Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
@@ -176,11 +176,11 @@
                 </StackPanel>
 
                 <ProgressBar IsIndeterminate="{Binding IsRunning}" Height="3" Margin="0,14,0,0"
-                             BorderThickness="0" Background="{StaticResource Inset}"
-                             Foreground="{StaticResource Accent}"
+                             BorderThickness="0" Background="{DynamicResource Inset}"
+                             Foreground="{DynamicResource Accent}"
                              Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
 
-                <Border Background="{StaticResource Inset}" CornerRadius="8" Padding="12" Margin="0,10,0,0">
+                <Border Background="{DynamicResource Inset}" CornerRadius="8" Padding="12" Margin="0,10,0,0">
                     <Border.Style>
                         <Style TargetType="Border">
                             <Style.Triggers>
@@ -191,7 +191,7 @@
                         </Style>
                     </Border.Style>
                     <TextBlock Text="{Binding Log}" FontFamily="Consolas" FontSize="11"
-                               Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
                 </Border>
             </StackPanel>
         </ScrollViewer>

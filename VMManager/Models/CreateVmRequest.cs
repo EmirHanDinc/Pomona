@@ -14,5 +14,6 @@ namespace VMManager.Models
         bool Network,
         string? InstallerPath,
         string? MacOsVersion,
-        bool Offline);
+        bool Offline,
+        string? Directory = null);
 }

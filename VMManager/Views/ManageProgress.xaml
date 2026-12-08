@@ -13,11 +13,11 @@
                     Command="{Binding CancelCommand}"
                     Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
             <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap"
-                       Foreground="{StaticResource AccentSoft}" VerticalAlignment="Center"/>
+                       Foreground="{DynamicResource AccentSoft}" VerticalAlignment="Center"/>
         </DockPanel>
         <ProgressBar IsIndeterminate="{Binding IsRunning}" Height="3" Margin="0,8,0,0"
-                     BorderThickness="0" Background="{StaticResource Inset}"
-                     Foreground="{StaticResource Accent}"
+                     BorderThickness="0" Background="{DynamicResource Inset}"
+                     Foreground="{DynamicResource Accent}"
                      Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
     </StackPanel>
 </UserControl>

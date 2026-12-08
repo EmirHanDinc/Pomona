@@ -21,7 +21,7 @@
             <Button Content="↻  Yeniden Başlat" CommandParameter="{Binding}"
                     Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
             <Button Content="⏻  Zorla Kapat" CommandParameter="{Binding}"
-                    Foreground="{StaticResource Danger}"
+                    Foreground="{DynamicResource Danger}"
                     ToolTip="Gücü hemen keser (onay ister)"
                     Command="{Binding DataContext.ForceStopCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </WrapPanel>
@@ -34,10 +34,10 @@
                         ToolTip="Makineye dokunmaz; yalnızca beklemeyi sonlandırır"
                         Command="{Binding DataContext.CancelWaitCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
                 <TextBlock Text="{Binding OperationText}" FontSize="11" VerticalAlignment="Center"
-                           Foreground="{StaticResource AccentSoft}" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource AccentSoft}" TextWrapping="Wrap"/>
             </DockPanel>
             <ProgressBar IsIndeterminate="True" Height="3" Margin="0,6,0,0" BorderThickness="0"
-                         Background="{StaticResource Inset}" Foreground="{StaticResource Accent}"/>
+                         Background="{DynamicResource Inset}" Foreground="{DynamicResource Accent}"/>
         </StackPanel>
     </StackPanel>
 </UserControl>

@@ -10,14 +10,25 @@ namespace VMManager.Services
     {
         private readonly string settingsFile;
         private readonly List<string> locations = new();
+        private readonly string[] defaults;
 
         public ScanLocationStore(string settingsFile, IEnumerable<string> defaultLocations)
         {
             this.settingsFile = settingsFile;
 
-            foreach (string path in defaultLocations)
+            defaults = defaultLocations.ToArray();
+            RestoreDefaults();
+        }
+
+        public void RestoreDefaults()
+        {
+            foreach (string path in defaults)
                 Add(path);
         }
+
+        /// <summary>Yalnızca listeden çıkarır; klasöre dokunmaz.</summary>
+        public bool Remove(string path) =>
+            locations.RemoveAll(l => l.Equals(path, StringComparison.OrdinalIgnoreCase)) > 0;
 
         public static ScanLocationStore CreateDefault() =>
             new(AppPaths.ScanLocationsFile, AppPaths.DefaultScanLocations);
@@ -41,7 +52,11 @@ namespace VMManager.Services
             if (!File.Exists(settingsFile))
                 return;
 
-            foreach (string path in File.ReadAllLines(settingsFile))
+            // Kayıtlı liste tamdır: kaldırılan varsayılanlar geri gelmez.
+            string[] saved = File.ReadAllLines(settingsFile);
+            locations.Clear();
+
+            foreach (string path in saved)
                 Add(path.Trim());
         }
 

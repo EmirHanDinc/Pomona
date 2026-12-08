@@ -9,7 +9,8 @@ using VMManager.Services;
 
 namespace VMManager.ViewModels
 {
-    public sealed record ManageOptions(string QemuImg, Func<string, string?> PickFolder);
+    public sealed record ManageOptions(
+        string QemuImg, Func<string, string?> PickFolder, bool CustomVmDirectory = false);
 
     /// <summary>
     /// Makineyi kilitleyip durumunu yeniden doğrulayan, sonra işi çalıştıran köprü.
@@ -26,6 +27,7 @@ namespace VMManager.ViewModels
         private readonly IVmBackend backend;
         private readonly SnapshotTool snapshotTool;
         private readonly string vmDirectory;
+        private readonly bool customDirectory;
         private readonly Func<string, string?> pickFolder;
         private readonly Func<string?> pickInstaller;
         private readonly Action<string> showWarning;
@@ -74,6 +76,7 @@ namespace VMManager.ViewModels
             this.backend = backend;
             snapshotTool = new SnapshotTool(options.QemuImg);
             pickFolder = options.PickFolder;
+            customDirectory = options.CustomVmDirectory;
             this.vmDirectory = vmDirectory;
             this.pickInstaller = pickInstaller;
             this.showWarning = showWarning;
@@ -422,7 +425,8 @@ namespace VMManager.ViewModels
         {
             VirtualMachineViewModel target = machine!;
             string name = CloneName;
-            string? directory = CloneParent.Length == 0 ? null : Path.Combine(CloneParent, name);
+            string? directory = CloneParent.Length > 0 ? Path.Combine(CloneParent, name)
+                : customDirectory ? Path.Combine(vmDirectory, name) : null;
             string disk = Path.Combine(target.FolderPath, target.Model.Disk);
 
             if (target.Model.Disk.Length == 0 || !File.Exists(disk))
@@ -484,7 +488,8 @@ namespace VMManager.ViewModels
             string[] arguments = ManageCommands.CreateFromDisk(
                 name, disk, VmSettings.From(backup),
                 keepIdentity ? opencore : null,
-                keepIdentity ? backup.Settings.GetValueOrDefault("network.mac") : null);
+                keepIdentity ? backup.Settings.GetValueOrDefault("network.mac") : null,
+                customDirectory ? Path.Combine(vmDirectory, name) : null);
 
             async Task<bool> Create()
             {

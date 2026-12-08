@@ -6,20 +6,20 @@
     <Border CornerRadius="10" Padding="9,4" ToolTip="{Binding StateDetail}">
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Background" Value="#3B3324"/>
-                <Setter Property="TextElement.Foreground" Value="{StaticResource Warning}"/>
+                <Setter Property="Background" Value="{DynamicResource BadgeUnknown}"/>
+                <Setter Property="TextElement.Foreground" Value="{DynamicResource Warning}"/>
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding State}" Value="Running">
-                        <Setter Property="Background" Value="#15382F"/>
-                        <Setter Property="TextElement.Foreground" Value="{StaticResource Success}"/>
+                        <Setter Property="Background" Value="{DynamicResource BadgeRunning}"/>
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Success}"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding State}" Value="Stopped">
-                        <Setter Property="Background" Value="#283143"/>
-                        <Setter Property="TextElement.Foreground" Value="{StaticResource Neutral}"/>
+                        <Setter Property="Background" Value="{DynamicResource BadgeStopped}"/>
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Neutral}"/>
                     </DataTrigger>
                     <DataTrigger Binding="{Binding State}" Value="Error">
-                        <Setter Property="Background" Value="#41232B"/>
-                        <Setter Property="TextElement.Foreground" Value="{StaticResource Danger}"/>
+                        <Setter Property="Background" Value="{DynamicResource BadgeError}"/>
+                        <Setter Property="TextElement.Foreground" Value="{DynamicResource Danger}"/>
                     </DataTrigger>
                 </Style.Triggers>
             </Style>

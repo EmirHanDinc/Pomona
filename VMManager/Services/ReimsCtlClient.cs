@@ -91,6 +91,12 @@ namespace VMManager.Services
                 "--network", request.Network ? "true" : "false"
             };
 
+            if (request.Directory != null)
+            {
+                arguments.Add("--dir");
+                arguments.Add(request.Directory);
+            }
+
             if (request.InstallerPath != null)
             {
                 arguments.Add("--installer");

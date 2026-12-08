@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Net.Http;
 using System.Windows;
@@ -18,19 +18,33 @@ namespace VMManager
         {
             base.OnStartup(e);
 
+            var log = new AppLog(AppPaths.LogFile);
+            SettingsStore settings = new SettingsStore(AppPaths.SettingsFile).Load();
+
+            log.Info("Uygulama", "VM Manager açıldı.");
+
+            if (settings.LoadError != null)
+                log.Warn("Ayarlar", settings.LoadError);
+
+            if (settings.Current.LightTheme)
+                Theme.ApplyLight(Resources);
+
+            // Beklenmeyen hatalar da günlükte kalsın.
+            DispatcherUnhandledException += (_, args) => log.Error("Uygulama", args.Exception.ToString());
+
             ComponentLocator locator = ComponentLocator.CreateDefault();
 
             if (!e.Args.Contains("--setup") &&
-                locator.Find().IsComplete && HostChecks.HypervisorPlatformReady())
+                locator.Find(settings.Current).IsComplete && HostChecks.HypervisorPlatformReady())
             {
-                OpenMainWindow(locator);
+                OpenMainWindow(locator, settings, log);
                 return;
             }
 
             var setup = new SetupWindow();
 
             var viewModel = new SetupViewModel(new SetupOptions(
-                locator.Find,
+                () => locator.Find(settings.Current),
                 HostChecks.HypervisorPlatformReady,
                 HostChecks.VulkanPresent,
                 new RuntimeInstaller(new HttpClient { Timeout = TimeSpan.FromMinutes(30) }, locator.RuntimeRoot),
@@ -41,7 +55,7 @@ namespace VMManager
             {
                 // Ana pencere önce açılır; son pencere kapanınca uygulama sonlanır.
                 // Kurulumdan sonra sıradaki adım işletim sistemi seçimidir.
-                OpenMainWindow(locator).ShowCreatePage();
+                OpenMainWindow(locator, settings, log).ShowCreatePage();
                 setup.Close();
             };
 
@@ -50,18 +64,19 @@ namespace VMManager
             setup.Show();
         }
 
-        private MainWindow OpenMainWindow(ComponentLocator locator)
+        private MainWindow OpenMainWindow(ComponentLocator locator, SettingsStore settings, AppLog log)
         {
-            ComponentSet components = locator.Find();
+            ComponentSet components = locator.Find(settings.Current);
 
-            // Programın kendi paketi kullanılıyorsa reims-ctl'e QEMU'nun yeri bildirilir.
+            // Kendi paketimiz veya ayarlardaki QEMU kullanılıyorsa reims-ctl'e yeri bildirilir.
             if (components.Managed &&
-                string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REIMS_CTL_QEMU")))
+                (settings.Current.QemuPath.Length > 0 ||
+                 string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REIMS_CTL_QEMU"))))
             {
                 Environment.SetEnvironmentVariable("REIMS_CTL_QEMU", components.QemuSystem);
             }
 
-            var window = new MainWindow();
+            var window = new MainWindow(settings, log);
             MainWindow = window;
             window.Show();
             return window;

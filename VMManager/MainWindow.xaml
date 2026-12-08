@@ -7,8 +7,8 @@
         Width="1440" Height="900"
         MinWidth="1120" MinHeight="720"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource WindowBg}"
-        Foreground="{StaticResource TextMain}"
+        Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextMain}"
         FontFamily="Segoe UI">
 
     <Grid>
@@ -18,19 +18,19 @@
         </Grid.ColumnDefinitions>
 
         <!-- SOL MENÜ -->
-        <Border Background="{StaticResource SidebarBg}"
-                BorderBrush="#1D2A40"
+        <Border Background="{DynamicResource SidebarBg}"
+                BorderBrush="{DynamicResource SidebarLine}"
                 BorderThickness="0,0,1,0">
 
             <DockPanel Margin="18,24">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,25">
-                    <Border Width="40" Height="40" Background="#26365B" CornerRadius="11">
-                        <TextBlock Text="▦" FontSize="22" Foreground="{StaticResource AccentSoft}"
+                    <Border Width="40" Height="40" Background="{DynamicResource LogoBg}" CornerRadius="11">
+                        <TextBlock Text="▦" FontSize="22" Foreground="{DynamicResource AccentSoft}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Margin="11,0" VerticalAlignment="Center">
                         <TextBlock Text="VM MANAGER" FontWeight="Bold" FontSize="15"/>
-                        <TextBlock Text="VIRTUALIZATION CONTROL" FontSize="8" Foreground="#71829F"
+                        <TextBlock Text="VIRTUALIZATION CONTROL" FontSize="8" Foreground="{DynamicResource SubtleText}"
                                    Margin="0,3,0,0"/>
                     </StackPanel>
                 </StackPanel>
@@ -43,10 +43,10 @@
                                    TextWrapping="Wrap" Margin="0,6,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{StaticResource Warning}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding InfrastructureOk}" Value="True">
-                                            <Setter Property="Foreground" Value="{StaticResource Success}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -140,34 +140,13 @@
             <!-- AYARLAR -->
             <Grid Style="{StaticResource PageRoot}"
                   Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Settings}}">
-                <StackPanel>
-                    <TextBlock Text="Ayarlar" Style="{StaticResource PageTitle}"/>
-                    <TextBlock Text="VM Manager uygulama tercihleri ve tarama konumları."
-                               Style="{StaticResource PageSubtitle}" Margin="0,6,0,20"/>
-                    <Border Style="{StaticResource PanelBorder}" Padding="20">
-                        <StackPanel>
-                            <TextBlock Text="TARAMA KONUMU YÖNETİMİ" Style="{StaticResource SectionLabel}"/>
-                            <TextBlock Text="Klasör ekleme işlemi mevcut tarama altyapısına bağlıdır."
-                                       FontSize="11" Foreground="#AAB7CC" Margin="0,9,0,14"/>
-                            <Button Content="+ Yeni Tarama Konumu Ekle" HorizontalAlignment="Left"
-                                    Command="{Binding AddLocationCommand}"/>
-                            <Button Content="Kayıtlı Konumları Tara" HorizontalAlignment="Left"
-                                    Margin="0,9,0,0" Command="{Binding ScanCommand}"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                <views:SettingsView DataContext="{Binding Settings}"/>
             </Grid>
 
             <!-- GÜNLÜKLER -->
             <Grid Style="{StaticResource PageRoot}"
                   Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Logs}}">
-                <StackPanel>
-                    <TextBlock Text="Günlükler" Style="{StaticResource PageTitle}"/>
-                    <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,20,0,0">
-                        <TextBlock Text="Uygulama ve sanal makine günlükleri, günlükleme sistemi eklendiğinde burada listelenecek."
-                                   TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
-                    </Border>
-                </StackPanel>
+                <views:LogsView DataContext="{Binding Logs}"/>
             </Grid>
         </Grid>
     </Grid>

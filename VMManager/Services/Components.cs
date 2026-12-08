@@ -42,6 +42,37 @@ namespace VMManager.Services
         public string RuntimeRoot => Path.Combine(localAppData, "VMManager", "runtime");
 
         /// <summary>Kullanılacak takım. Hiçbiri tam değilse eksikleri gösteren programın kendi takımı.</summary>
+        public ComponentSet Find(AppSettings settings)
+        {
+            ComponentSet set = Find();
+
+            // Elle verilen yol artık yoksa otomatik bulunan kullanılır.
+            if (File.Exists(settings.ReimsCtlPath))
+            {
+                string util = Path.Combine(Path.GetDirectoryName(settings.ReimsCtlPath)!, "reims-util.exe");
+
+                set = set with
+                {
+                    Source = "Ayarlardaki yol",
+                    ReimsCtl = settings.ReimsCtlPath,
+                    ReimsUtil = File.Exists(util) ? util : set.ReimsUtil
+                };
+            }
+
+            if (File.Exists(settings.QemuPath))
+            {
+                set = set with
+                {
+                    QemuSystem = settings.QemuPath,
+                    QemuImg = Path.Combine(Path.GetDirectoryName(settings.QemuPath)!, "qemu-img.exe"),
+                    // reims-ctl'e bu QEMU'nun bildirilmesi gerekir.
+                    Managed = true
+                };
+            }
+
+            return set;
+        }
+
         public ComponentSet Find()
         {
             string sharedQemu = Path.Combine(userProfile, ".local", "share", "reims-ctl", "qemu", "current", "bin");

@@ -24,7 +24,8 @@ namespace VMManager.ViewModels
         string VmDirectory,
         IReadOnlyList<string> InstallerDirectories,
         Func<string, HostInfo> ReadHost,
-        Func<string?> PickInstaller);
+        Func<string?> PickInstaller,
+        bool CustomVmDirectory = false);
 
     public class MainViewModel : ViewModelBase
     {
@@ -35,6 +36,8 @@ namespace VMManager.ViewModels
         private readonly Action<string> showWarning;
         private readonly Func<string, bool> confirm;
         private readonly Func<HostInfo> readHost;
+        private readonly AppLog log;
+        private string lastScanSummary = "";
 
         // Anahtar klasör yolu: yeniden tarama süren işlemi kaybettirmez.
         private readonly Dictionary<string, VmOperation> operations =
@@ -64,8 +67,21 @@ namespace VMManager.ViewModels
             Action<string> showWarning,
             Func<string, bool> confirm,
             CreateOptions create,
-            ManageOptions? manage = null)
+            ManageOptions? manage = null,
+            SettingsOptions? settings = null,
+            AppLog? log = null)
         {
+            this.log = log ??= new AppLog();
+            backend = new LoggingBackend(backend, log);
+
+            // Kullanıcıya gösterilen her uyarı günlüğe de yazılır.
+            Action<string> show = showWarning;
+            showWarning = message =>
+            {
+                log.Warn("Uyarı", message);
+                show(message);
+            };
+
             this.locations = locations;
             this.scanner = scanner;
             this.backend = backend;
@@ -85,7 +101,8 @@ namespace VMManager.ViewModels
                 showWarning,
                 confirm,
                 KnownNames,
-                MachineCreatedAsync);
+                MachineCreatedAsync,
+                create.CustomVmDirectory);
 
             Manage = new ManageViewModel(
                 backend,
@@ -98,6 +115,13 @@ namespace VMManager.ViewModels
                 () => Machines,
                 RunManagedAsync,
                 ScanAsync);
+
+            Settings = new SettingsViewModel(
+                settings ?? new SettingsOptions(
+                    new SettingsStore(), null, _ => pickFolder(), _ => null, "", ""),
+                locations, showWarning, ScanAsync, log);
+
+            Logs = new LogsViewModel(log, () => Machines, showWarning);
 
             StartCommand = MachineCommand(StartAsync, m => m.CanStart);
             ShutdownCommand = MachineCommand(ShutdownAsync, m => m.CanStop);
@@ -144,6 +168,8 @@ namespace VMManager.ViewModels
         public CreateMachineViewModel Create { get; }
         public DetailsViewModel Details { get; }
         public ManageViewModel Manage { get; }
+        public SettingsViewModel Settings { get; }
+        public LogsViewModel Logs { get; }
 
         public RelayCommand NavigateCommand { get; }
         public RelayCommand OpenDetailsCommand { get; }
@@ -160,8 +186,15 @@ namespace VMManager.ViewModels
             get => currentPage;
             set
             {
-                if (Set(ref currentPage, value) && value == Page.Create)
+                if (!Set(ref currentPage, value))
+                    return;
+
+                if (value == Page.Create)
                     Create.RefreshHost();
+                else if (value == Page.Settings)
+                    Settings.Refresh();
+                else if (value == Page.Logs)
+                    Logs.Refresh();
             }
         }
 
@@ -226,7 +259,7 @@ namespace VMManager.ViewModels
             private set => Set(ref infrastructureOk, value);
         }
 
-        public async Task InitializeAsync()
+        public async Task InitializeAsync(bool scan = true)
         {
             try
             {
@@ -237,7 +270,10 @@ namespace VMManager.ViewModels
                 showWarning("Kayıtlı konumlar yüklenemedi:\n" + ex.Message);
             }
 
-            await ScanAsync();
+            if (scan)
+                await ScanAsync();
+            else
+                ScanStatus = "Otomatik tarama kapalı. Makineleri görmek için Tara'ya basın.";
         }
 
         public async Task ScanAsync()
@@ -333,6 +369,18 @@ namespace VMManager.ViewModels
             ScanErrors = result.Errors.Count == 0
                 ? null
                 : string.Join(Environment.NewLine, result.Errors);
+
+            // Düzenli taramada yalnızca değişiklik yazılır.
+            string summary = ScanStatus + ScanErrors;
+
+            if (summary != lastScanSummary)
+            {
+                lastScanSummary = summary;
+                log.Info("Tarama", ScanStatus);
+
+                foreach (string error in result.Errors)
+                    log.Warn("Tarama", error);
+            }
         }
 
         private void ApplyStates()
@@ -391,6 +439,7 @@ namespace VMManager.ViewModels
 
             var operation = new VmOperation(text);
             Begin(path, operation);
+            log.Info(machine.Name, text);
 
             try
             {
@@ -405,7 +454,9 @@ namespace VMManager.ViewModels
                     return false;
                 }
 
-                return await action(status.Name);
+                bool done = await action(status.Name);
+                log.Info(machine.Name, done ? text + " tamamlandı." : text + " yapılmadı.");
+                return done;
             }
             finally
             {

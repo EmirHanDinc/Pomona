@@ -41,7 +41,7 @@
                 <StackPanel>
                     <TextBlock Text="ÇALIŞAN MAKİNELER" Style="{StaticResource Label}"/>
                     <TextBlock Text="{Binding RunningCount}" Style="{StaticResource StatValue}"
-                               Foreground="{StaticResource Success}"/>
+                               Foreground="{DynamicResource Success}"/>
                     <TextBlock Text="reims-ctl bildirimi" Style="{StaticResource Label}"/>
                 </StackPanel>
             </Border>
@@ -49,7 +49,7 @@
                 <StackPanel>
                     <TextBlock Text="DURDURULAN MAKİNELER" Style="{StaticResource Label}"/>
                     <TextBlock Text="{Binding StoppedCount}" Style="{StaticResource StatValue}"
-                               Foreground="{StaticResource Neutral}"/>
+                               Foreground="{DynamicResource Neutral}"/>
                     <TextBlock Text="reims-ctl bildirimi" Style="{StaticResource Label}"/>
                 </StackPanel>
             </Border>

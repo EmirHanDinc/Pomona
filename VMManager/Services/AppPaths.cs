@@ -20,6 +20,12 @@ namespace VMManager.Services
         public static string ScanLocationsFile =>
             Path.Combine(LocalAppData, "VMManager", "scan-locations.txt");
 
+        public static string SettingsFile =>
+            Path.Combine(LocalAppData, "VMManager", "settings.json");
+
+        public static string LogFile =>
+            Path.Combine(LocalAppData, "VMManager", "logs", "app.log");
+
         public static string ReimsCtl => ComponentLocator.CreateDefault().Find().ReimsCtl;
 
         private static string ReimsData =>

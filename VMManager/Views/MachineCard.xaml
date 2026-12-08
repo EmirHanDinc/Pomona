@@ -7,12 +7,12 @@
     <Border CornerRadius="11" BorderThickness="1" Padding="16" Margin="0,0,0,10" Cursor="Hand">
         <Border.Style>
             <Style TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource Card}"/>
-                <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                <Setter Property="Background" Value="{DynamicResource Card}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                 <Style.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                        <Setter Property="Background" Value="{StaticResource CardHover}"/>
-                        <Setter Property="BorderBrush" Value="{StaticResource LineHover}"/>
+                        <Setter Property="Background" Value="{DynamicResource CardHover}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
                     </Trigger>
                 </Style.Triggers>
             </Style>
@@ -32,8 +32,8 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Width="40" Height="40" Background="#293B60" CornerRadius="9">
-                    <TextBlock Text="▣" FontSize="19" Foreground="{StaticResource AccentSoft}"
+                <Border Width="40" Height="40" Background="{DynamicResource IconBg}" CornerRadius="9">
+                    <TextBlock Text="▣" FontSize="19" Foreground="{DynamicResource AccentSoft}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
@@ -75,7 +75,7 @@
                 </StackPanel>
             </Grid>
 
-            <Border Background="{StaticResource Inset}" CornerRadius="6" Padding="9,7" Margin="0,12,0,0">
+            <Border Background="{DynamicResource Inset}" CornerRadius="6" Padding="9,7" Margin="0,12,0,0">
                 <TextBlock Text="{Binding FolderPath}" Style="{StaticResource Label}"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding FolderPath}"/>
             </Border>

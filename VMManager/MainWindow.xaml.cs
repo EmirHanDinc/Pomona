@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -16,23 +17,49 @@ namespace VMManager
             Interval = TimeSpan.FromSeconds(5)
         };
 
-        public MainWindow()
+        private readonly DispatcherTimer rescanTimer = new();
+
+        /// <summary>Parametresiz kullanımda ayarlar ve günlük yalnızca bellekte tutulur.</summary>
+        public MainWindow(SettingsStore? store = null, AppLog? log = null)
         {
             InitializeComponent();
 
+            store ??= new SettingsStore();
+            AppSettings settings = store.Current;
+            ComponentSet components = ComponentLocator.CreateDefault().Find(settings);
+
+            bool customFolder = Directory.Exists(settings.VmFolder);
+            string vmDirectory = customFolder ? settings.VmFolder : AppPaths.VmDirectory;
+
+            ScanLocationStore locations = ScanLocationStore.CreateDefault();
+
             viewModel = new MainViewModel(
-                ScanLocationStore.CreateDefault(),
+                locations,
                 new VmScanner(),
-                new ReimsCtlClient(AppPaths.ReimsCtl),
+                new ReimsCtlClient(components.ReimsCtl),
                 () => PickFolder("Sanal makinelerin bulunduğu klasörü seç"),
                 ShowWarning,
                 Confirm,
                 new CreateOptions(
-                    AppPaths.VmDirectory,
+                    vmDirectory,
                     AppPaths.InstallerDirectories,
                     HostResources.Read,
-                    PickInstaller),
-                new ManageOptions(AppPaths.QemuImg, PickFolder));
+                    PickInstaller,
+                    customFolder),
+                new ManageOptions(components.QemuImg, PickFolder, customFolder),
+                new SettingsOptions(
+                    store, new RegistryStartup(), PickFolder, PickProgram,
+                    components.ReimsCtl, components.QemuSystem),
+                log);
+
+            viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
+
+            rescanTimer.Tick += async (_, _) =>
+            {
+                // Süren bir işlemin ortasında liste yenilenmez.
+                if (!viewModel.Manage.IsRunning && !viewModel.Create.IsRunning)
+                    await viewModel.ScanAsync();
+            };
 
             DataContext = viewModel;
 
@@ -40,8 +67,9 @@ namespace VMManager
 
             Loaded += async (_, _) =>
             {
-                await viewModel.InitializeAsync();
+                await viewModel.InitializeAsync(settings.ScanOnStartup);
                 statusTimer.Start();
+                ScheduleRescan(settings.RescanMinutes);
             };
 
             Closing += (_, e) =>
@@ -68,7 +96,33 @@ namespace VMManager
                 }
             };
 
-            Closed += (_, _) => statusTimer.Stop();
+            Closed += (_, _) =>
+            {
+                statusTimer.Stop();
+                rescanTimer.Stop();
+            };
+        }
+
+        private void ScheduleRescan(int minutes)
+        {
+            rescanTimer.Stop();
+
+            if (minutes <= 0)
+                return;
+
+            rescanTimer.Interval = TimeSpan.FromMinutes(minutes);
+            rescanTimer.Start();
+        }
+
+        private string? PickProgram(string fileName)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = fileName + " dosyasını seç",
+                Filter = $"{fileName}|{fileName}"
+            };
+
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
         public void ShowCreatePage() => viewModel.CurrentPage = Page.Create;

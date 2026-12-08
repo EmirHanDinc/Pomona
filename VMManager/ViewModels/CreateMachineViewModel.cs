@@ -20,6 +20,7 @@ namespace VMManager.ViewModels
 
         private readonly IVmBackend backend;
         private readonly string vmDirectory;
+        private readonly bool customDirectory;
         private readonly IReadOnlyList<string> installerDirectories;
         private readonly Func<string, HostInfo> readHost;
         private readonly Func<string?> pickInstaller;
@@ -56,8 +57,10 @@ namespace VMManager.ViewModels
             Action<string> showWarning,
             Func<string, bool> confirm,
             Func<IEnumerable<string>> existingNames,
-            Func<Task> created)
+            Func<Task> created,
+            bool customDirectory = false)
         {
+            this.customDirectory = customDirectory;
             this.backend = backend;
             this.vmDirectory = vmDirectory;
             this.installerDirectories = installerDirectories;
@@ -252,7 +255,8 @@ namespace VMManager.ViewModels
                 Graphics, Resolution, Audio, Network,
                 UseDownload ? null : InstallerPath,
                 UseDownload ? MacOsVersion : null,
-                UseDownload && Offline);
+                UseDownload && Offline,
+                customDirectory ? TargetFolder : null);
 
             string source = request.InstallerPath != null
                 ? "Installer: " + Path.GetFileName(request.InstallerPath)
