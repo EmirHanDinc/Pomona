@@ -1,6 +1,7 @@
 ﻿<Window x:Class="Pomona.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Pomona.Services"
         xmlns:views="clr-namespace:Pomona.Views"
         xmlns:vm="clr-namespace:Pomona.ViewModels"
         Title="Pomona"
@@ -47,7 +48,7 @@
                 <!-- Yeni sürüm -->
                 <Button DockPanel.Dock="Bottom" Margin="4,12,4,0" Style="{StaticResource PrimaryButton}"
                         Content="{Binding Updates.Text}" Command="{Binding Updates.OpenCommand}"
-                        ToolTip="İndirme sayfasını tarayıcıda açar">
+                        ToolTip="{s:T 'İndirme sayfasını tarayıcıda açar'}">
                     <Button.Visibility>
                         <Binding Path="Updates.IsAvailable">
                             <Binding.Converter>
@@ -76,28 +77,28 @@
                 </DockPanel>
 
                 <StackPanel>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE80F;" Content="Genel Bakış"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE80F;" Content="{s:T 'Genel Bakış'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Overview}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Overview}"/>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE7F4;" Content="Sanal Makineler"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE7F4;" Content="{s:T 'Sanal Makineler'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Machines}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Machines}"/>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE710;" Content="Yeni Makine"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE710;" Content="{s:T 'Yeni Makine'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Create}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Create}"/>
                     <Border Height="1" Background="{DynamicResource SidebarLine}" Margin="8,14"/>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE950;" Content="Bu Bilgisayar"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE950;" Content="{s:T 'Bu Bilgisayar'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.System}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.System}"/>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE713;" Content="Ayarlar"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE713;" Content="{s:T 'Ayarlar'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Settings}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Settings}"/>
-                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE9D9;" Content="Günlükler"
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE9D9;" Content="{s:T 'Günlükler'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Logs}}"
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Logs}"/>
@@ -118,13 +119,13 @@
                   Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Machines}}">
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
-                        <Button DockPanel.Dock="Right" Content="Yeniden Tara" VerticalAlignment="Top"
+                        <Button DockPanel.Dock="Right" Content="{s:T 'Yeniden Tara'}" VerticalAlignment="Top"
                                 Style="{StaticResource PrimaryButton}" Command="{Binding ScanCommand}"/>
-                        <Button DockPanel.Dock="Right" Content="Yedekten Geri Yükle" VerticalAlignment="Top"
+                        <Button DockPanel.Dock="Right" Content="{s:T 'Yedekten Geri Yükle'}" VerticalAlignment="Top"
                                 Margin="0,0,9,0" Command="{Binding Manage.ToggleRestoreCommand}"/>
                         <StackPanel>
-                            <TextBlock Text="Sanal Makineler" Style="{StaticResource PageTitle}"/>
-                            <TextBlock Text="Sistemde bulunan sanal makineler."
+                            <TextBlock Text="{s:T 'Sanal Makineler'}" Style="{StaticResource PageTitle}"/>
+                            <TextBlock Text="{s:T 'Sistemde bulunan sanal makineler.'}"
                                        Style="{StaticResource PageSubtitle}"/>
                         </StackPanel>
                     </DockPanel>

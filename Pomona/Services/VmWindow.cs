@@ -25,11 +25,10 @@ namespace Pomona.Services
             // WSM kendi arka plan hizmeti çalışırken makine pencerelerini gizleyebiliyor.
             bool wsm = Process.GetProcessesByName("wsmd").Length > 0;
 
-            return "Makine çalışıyor ama penceresi ekranın dışında tutuluyor." +
+            return L.T("Makine çalışıyor ama penceresi ekranın dışında tutuluyor.") +
                    (wsm
-                       ? "\n\nBüyük olasılıkla WSM yapıyor: saatin yanındaki simgesinden WSM'den " +
-                         "tamamen çıkın, sonra makineyi kapatıp yeniden başlatın."
-                       : "\n\nPencereyi taşıyan başka bir program olabilir.");
+                       ? L.T("\n\nBüyük olasılıkla WSM yapıyor: saatin yanındaki simgesinden WSM'den tamamen çıkın, sonra makineyi kapatıp yeniden başlatın.")
+                       : L.T("\n\nPencereyi taşıyan başka bir program olabilir."));
         }
 
         /// <summary>Simge durumuna küçültülmüş pencere bu sayılmaz.</summary>

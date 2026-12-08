@@ -19,19 +19,18 @@ namespace Pomona.Services
             string name, IEnumerable<string> existingNames, string targetFolder)
         {
             if (name.Length == 0)
-                return "Makine adını yazın.";
+                return L.T("Makine adını yazın.");
 
             if (!IsValid(name))
-                return "Ad en fazla 64 karakter olmalı; yalnızca İngilizce harf, rakam, " +
-                       "'-', '_' ve '.' içerebilir, '-' veya '.' ile başlayamaz.";
+                return L.T("Ad en fazla 64 karakter olmalı; yalnızca İngilizce harf, rakam, '-', '_' ve '.' içerebilir, '-' veya '.' ile başlayamaz.");
 
             if (name.Contains("backup", StringComparison.OrdinalIgnoreCase))
-                return "Adında \"backup\" geçen klasörler taramada gizlenir; başka bir ad seçin.";
+                return L.T("Adında \"backup\" geçen klasörler taramada gizlenir; başka bir ad seçin.");
 
             if (existingNames.Contains(name, StringComparer.OrdinalIgnoreCase) ||
                 Directory.Exists(targetFolder) || File.Exists(targetFolder))
             {
-                return "Bu adda bir makine veya klasör zaten var.";
+                return L.T("Bu adda bir makine veya klasör zaten var.");
             }
 
             return null;

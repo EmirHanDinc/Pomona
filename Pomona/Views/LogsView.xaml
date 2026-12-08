@@ -1,27 +1,28 @@
 <UserControl x:Class="Pomona.Views.LogsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Pomona.Services"
              Focusable="False">
     <!-- DataContext: LogsViewModel -->
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Hata Raporu Hazırla"
-                    ToolTip="Günlükleri ve donanım bilgisini, kullanıcı adınız gizlenmiş tek bir dosyaya yazar"
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="{s:T 'Hata Raporu Hazırla'}"
+                    ToolTip="{s:T 'Günlükleri ve donanım bilgisini, kullanıcı adınız gizlenmiş tek bir dosyaya yazar'}"
                     Command="{Binding ReportCommand}"/>
             <StackPanel>
-                <TextBlock Text="Günlükler" Style="{StaticResource PageTitle}"/>
-                <TextBlock Text="Uygulama işlemleri ve sanal makinelerin günlük dosyaları. En yeni kayıt üsttedir."
+                <TextBlock Text="{s:T 'Günlükler'}" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="{s:T 'Uygulama işlemleri ve sanal makinelerin günlük dosyaları. En yeni kayıt üsttedir.'}"
                            Style="{StaticResource PageSubtitle}"/>
             </StackPanel>
         </DockPanel>
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-            <Button DockPanel.Dock="Right" Content="Klasörü Aç" Margin="9,0,0,0" Command="{Binding OpenFolderCommand}"/>
-            <Button DockPanel.Dock="Right" Content="Yenile" Margin="9,0,0,0" Command="{Binding RefreshCommand}"/>
+            <Button DockPanel.Dock="Right" Content="{s:T 'Klasörü Aç'}" Margin="9,0,0,0" Command="{Binding OpenFolderCommand}"/>
+            <Button DockPanel.Dock="Right" Content="{s:T 'Yenile'}" Margin="9,0,0,0" Command="{Binding RefreshCommand}"/>
             <ComboBox Width="250" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
                       DisplayMemberPath="Title"/>
             <ComboBox Width="110" Margin="9,0,0,0" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}"/>
-            <TextBox Margin="9,0,0,0" ToolTip="Metinde ara"
+            <TextBox Margin="9,0,0,0" ToolTip="{s:T 'Metinde ara'}"
                      Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
         </DockPanel>
 
@@ -67,10 +68,10 @@
                                     <Style TargetType="TextBlock">
                                         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding LevelText}" Value="Uyarı">
+                                            <DataTrigger Binding="{Binding Level}" Value="Warning">
                                                 <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
                                             </DataTrigger>
-                                            <DataTrigger Binding="{Binding LevelText}" Value="Hata">
+                                            <DataTrigger Binding="{Binding Level}" Value="Error">
                                                 <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
                                             </DataTrigger>
                                         </Style.Triggers>

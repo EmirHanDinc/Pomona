@@ -55,7 +55,7 @@ namespace Pomona.Services
 
                 set = set with
                 {
-                    Source = "Ayarlardaki yol",
+                    Source = L.T("Ayarlardaki yol"),
                     ReimsCtl = settings.ReimsCtlPath,
                     ReimsUtil = File.Exists(util) ? util : set.ReimsUtil
                 };
@@ -79,15 +79,15 @@ namespace Pomona.Services
         {
             string sharedQemu = Path.Combine(userProfile, ".local", "share", "reims-ctl", "qemu", "current", "bin");
 
-            ComponentSet wsm = Make("WSM kurulumu",
+            ComponentSet wsm = Make(L.T("WSM kurulumu"),
                 Path.Combine(localAppData, "Programs", "WSM", "cache", "cargo", "bin"), sharedQemu, false);
 
-            ComponentSet source = Make("reims-vgpu kurulumu",
+            ComponentSet source = Make(L.T("reims-vgpu kurulumu"),
                 Path.Combine(userProfile, ".cargo", "bin"), sharedQemu, false);
 
             string version = RuntimeInstaller.CurrentDirectory(RuntimeRoot);
 
-            ComponentSet managed = Make("Pomona paketi",
+            ComponentSet managed = Make(L.T("Pomona paketi"),
                 Path.Combine(version, "bin"), Path.Combine(version, "qemu", "bin"), true);
 
             return wsm.IsComplete ? wsm : source.IsComplete ? source : managed;
@@ -132,7 +132,7 @@ namespace Pomona.Services
                 Arguments = "/online /enable-feature /featurename:HypervisorPlatform /all /norestart",
                 UseShellExecute = true,
                 Verb = "runas"
-            }) ?? throw new InvalidOperationException("dism başlatılamadı.");
+            }) ?? throw new InvalidOperationException(L.T("dism başlatılamadı."));
 
             await process.WaitForExitAsync();
             return process.ExitCode;

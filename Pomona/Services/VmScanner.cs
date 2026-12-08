@@ -84,7 +84,7 @@ namespace Pomona.Services
                 {
                     Name = Path.GetFileName(folder),
                     FolderPath = folder,
-                    LoadError = "vm.toml okunamadı: " + ex.Message
+                    LoadError = L.T("vm.toml okunamadı: ") + ex.Message
                 };
             }
         }

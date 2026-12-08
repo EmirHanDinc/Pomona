@@ -63,7 +63,7 @@ namespace Pomona.Services
         public void Activate(string version)
         {
             if (!IsInstalled(version))
-                throw new IOException("Paket eksik veya silinmiş: " + version);
+                throw new IOException(L.T("Paket eksik veya silinmiş: ") + version);
 
             string? current = CurrentVersion;
 
@@ -118,7 +118,7 @@ namespace Pomona.Services
             long free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!).AvailableFreeSpace;
 
             if (free < package.Size * 4)
-                throw new IOException($"Yetersiz disk alanı: en az {package.Size * 4 / (1 << 20)} MB gerekli.");
+                throw new IOException(L.F("Yetersiz disk alanı: en az {0} MB gerekli.", package.Size * 4 / (1 << 20)));
 
             string archive = Path.Combine(root, package.FileName + ".partial");
             string staging = Path.Combine(root, package.Version + ".partial");
@@ -128,17 +128,17 @@ namespace Pomona.Services
             {
                 await DownloadAsync(package, archive, progress, cancellation);
 
-                progress.Report("Dosya doğrulanıyor (SHA-256)…");
+                progress.Report(L.T("Dosya doğrulanıyor (SHA-256)…"));
 
                 await using (FileStream stream = File.OpenRead(archive))
                 {
                     string actual = Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellation));
 
                     if (!actual.Equals(package.Sha256, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidDataException("İndirilen dosya doğrulanamadı (SHA-256 uyuşmuyor). Kurulmadı.");
+                        throw new InvalidDataException(L.T("İndirilen dosya doğrulanamadı (SHA-256 uyuşmuyor). Kurulmadı."));
                 }
 
-                progress.Report("Paket açılıyor…");
+                progress.Report(L.T("Paket açılıyor…"));
 
                 DeleteIfExists(staging);
                 await Task.Run(() => ZipFile.ExtractToDirectory(archive, staging), cancellation);
@@ -159,7 +159,7 @@ namespace Pomona.Services
                 string? missing = required.FirstOrDefault(file => !File.Exists(Path.Combine(content, file)));
 
                 if (missing is not null)
-                    throw new InvalidDataException($"Pakette beklenen dosya yok: {missing}");
+                    throw new InvalidDataException(L.F("Pakette beklenen dosya yok: {0}", missing));
 
                 cancellation.ThrowIfCancellationRequested();
 
@@ -202,7 +202,7 @@ namespace Pomona.Services
                 if (percent != lastPercent)
                 {
                     lastPercent = percent;
-                    progress.Report($"İndiriliyor… %{percent} ({total >> 20} / {package.Size >> 20} MB)");
+                    progress.Report(L.F("İndiriliyor… %{0} ({1} / {2} MB)", percent, total >> 20, package.Size >> 20));
                 }
             }
         }

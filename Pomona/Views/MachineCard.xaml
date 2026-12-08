@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="Pomona.Views.MachineCard"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Pomona.Services"
              xmlns:views="clr-namespace:Pomona.Views"
              Focusable="False">
     <!-- DataContext: VirtualMachineViewModel -->
@@ -55,22 +56,38 @@
                 <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding FolderPath}"/>
                 <TextBlock Style="{StaticResource Label}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
-                    <Run Text="macOS ·"/>
+                    <Run Text="{Binding SystemDisplay, Mode=OneWay}"/>
+                    <Run Text="·"/>
                     <Run Text="{Binding ResolutionDisplay, Mode=OneWay}"/>
                 </TextBlock>
 
+                <TextBlock Text="{s:T 'Kurulum imajı takılı'}" FontSize="11.5" Margin="0,4,0,0"
+                           Foreground="{DynamicResource Warning}"
+                           ToolTip="{s:T 'macOS kurulumu bittiyse makinenin sayfasından installer\'ı çıkarın'}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasInstaller}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
                 <WrapPanel Margin="0,12,0,0">
-                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="İşlemci">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="{s:T 'İşlemci'}">
                         <TextBlock Text="&#xE950;" Style="{StaticResource Icon}" Foreground="{DynamicResource Muted}"
                                    Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding CpuDisplay}" FontSize="12.5"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="Bellek">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="{s:T 'Bellek'}">
                         <TextBlock Text="&#xE964;" Style="{StaticResource Icon}" Foreground="{DynamicResource Muted}"
                                    Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding MemoryDisplay}" FontSize="12.5"/>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="Disk dosyasının bilgisayarınızda kapladığı alan">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,16,0" ToolTip="{s:T 'Disk dosyasının bilgisayarınızda kapladığı alan'}">
                         <TextBlock Text="&#xEDA2;" Style="{StaticResource Icon}" Foreground="{DynamicResource Muted}"
                                    Margin="0,0,6,0"/>
                         <TextBlock Text="{Binding DiskDisplay}" FontSize="12.5"/>

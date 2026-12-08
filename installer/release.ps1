@@ -25,7 +25,8 @@ if (git status --porcelain) { throw 'Commit edilmemis degisiklik var; once commi
 git fetch --quiet --tags origin
 if (git tag --list $tag) { throw "$tag zaten var; Pomona.csproj icindeki surumu artirin." }
 
-dotnet run --project 'tests\Pomona.Tests' | Out-Host
+# Ayri cikti klasoru: program acikken de testler derlenebilir.
+dotnet run --project 'tests\Pomona.Tests' --artifacts-path (Join-Path $env:TEMP 'pomona-release-tests') | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'Testler basarisiz; yayinlanmadi.' }
 
 & (Join-Path $PSScriptRoot 'build.ps1') | Out-Host

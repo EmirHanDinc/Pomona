@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Pomona.Services;
 using Pomona.ViewModels;
 
@@ -25,10 +26,14 @@ void Check(string name, bool ok)
     Console.WriteLine("BAŞARISIZ: " + name);
 }
 
+static string SourceFolder([System.Runtime.CompilerServices.CallerFilePath] string file = "") => Path.GetDirectoryName(file)!;
+
 string Folder(string name) => Directory.CreateDirectory(Path.Combine(temp, name)).FullName;
 
 try
 {
+    L.Use("tr");
+
     // --- Makine adları ---
     Check("geçerli ad", VmNames.Problem("macos-1", Array.Empty<string>(), Path.Combine(temp, "yok")) == null);
     Check("boşluklu ad reddedilir", !VmNames.IsValid("mac os"));
@@ -64,6 +69,9 @@ try
 
     Check("AVX2 yoksa kurulum engellenir", !HostAdvisor.Assess(Specs(false, true)).CanInstall);
     Check("düzeltilebilir eksik engellemez", HostAdvisor.Assess(Specs(true, false)).CanInstall);
+
+    string machine0 = Folder("rehber");
+    File.WriteAllText(Path.Combine(machine0, "vm.toml"), "name = \"rehber\"\n");
 
     // --- Bileşen paketi ---
     RuntimePackage tested = RuntimeInstaller.Tested;
@@ -151,6 +159,20 @@ try
     await updates.CheckAsync();
     Check("düğme metni", updates.IsAvailable && updates.Text.Contains("1.0.0"));
 
+    // --- macOS sürümü ve kurulum rehberi ---
+    Check("sürüm dosya adından", MacVersions.FromInstaller(@"C:\x\macOS-Tahoe-26.7.3-25G342-offline-installer.img") == "macOS Tahoe 26.7.3");
+    Check("sürümsüz indirme adı", MacVersions.FromInstaller("macOS-sequoia-online-installer.img") == "macOS Sequoia");
+    Check("tanınmayan ad", MacVersions.FromInstaller("BaseSystem.img") == null);
+    string versionFile = Path.Combine(temp, "surumler.txt");
+    new MacVersions(versionFile).For("m1", "macOS-Sonoma-online-installer.img");
+    Check("ilk öğrenilen sürüm korunur",
+        new MacVersions(versionFile).For("m1", "macOS-Ventura-online-installer.img") == "macOS Sonoma" &&
+        new MacVersions(versionFile).For("m1", "") == "macOS Sonoma");
+
+    File.AppendAllText(Path.Combine(machine0, "vm.toml"), "[q35]\ninstaller = 'C:\\x\\macOS-Tahoe-26.7.3-offline-installer.img'\n");
+    var withInstaller = new VirtualMachineViewModel(Pomona.Models.VirtualMachine.FromFolder(machine0));
+    Check("imaj takılıyken rehber", withInstaller.HasInstaller && withInstaller.InstallGuide.Contains("install-macos.sh"));
+
     // --- Hata raporu: kişisel bilgiler gizlenir ---
     var identity = new Identity(@"C:\Users\ayse", "ayse", "EV-PC");
     string clean = ErrorReport.Redact(
@@ -178,6 +200,62 @@ try
         "name = \"deneme\"\ncpus = 4\nmemory_mib = 8192\ndisk = \"disk.qcow2\"\n");
     ScanResult scan = new VmScanner().Scan(new[] { machines });
     Check("makine bulunur", scan.Machines.Count == 1 && scan.Errors.Count == 0);
+
+    // --- Dil: arayüzdeki her metnin İngilizcesi olmalı ve yer tutucuları aynı kalmalı ---
+    string sources = Path.GetFullPath(Path.Combine(SourceFolder(), "..", "..", "Pomona"));
+    var keys = new HashSet<string>();
+    var unwrapped = new List<string>();
+    // Geliştiriciye yazılan hata raporu ve dil adı bilerek Türkçedir.
+    string[] skipped = { "ErrorReport.cs", "English.cs", "Theme.cs" };
+
+    foreach (string file in Directory.EnumerateFiles(sources, "*.*", SearchOption.AllDirectories))
+    {
+        string relative = Path.GetRelativePath(sources, file);
+
+        if (relative.StartsWith("bin") || relative.StartsWith("obj") || skipped.Contains(Path.GetFileName(file)))
+            continue;
+
+        if (file.EndsWith(".cs"))
+        {
+            string code = Regex.Replace(File.ReadAllText(file), @"(?m)^\s*//.*$", "");
+
+            foreach (Match m in Regex.Matches(code, @"L\.[TF]\(\s*""((?:[^""\\\r\n]|\\.)*)"""))
+                keys.Add(Regex.Unescape(m.Groups[1].Value));
+
+            code = Regex.Replace(code, @"L\.[TF]\(\s*""(?:[^""\\\r\n]|\\.)*""", "");
+            unwrapped.AddRange(Regex.Matches(code, @"""[^""\r\n]*[çğışöüÇĞİŞÖÜ][^""\r\n]*""")
+                .Select(m => m.Value).Where(v => v != "\"Türkçe\"").Select(v => relative + " " + v));
+        }
+        else if (file.EndsWith(".xaml"))
+        {
+            string markup = Regex.Replace(File.ReadAllText(file), "(?s)<!--.*?-->", "");
+
+            foreach (Match m in Regex.Matches(markup, @"\{s:T '((?:[^'\\]|\\.)*)'\}"))
+                keys.Add(Regex.Replace(WebUtility.HtmlDecode(m.Groups[1].Value), @"\\(.)", "$1"));
+
+            markup = Regex.Replace(markup, @"\{s:T '(?:[^'\\]|\\.)*'\}", "");
+            unwrapped.AddRange(Regex.Matches(markup, @"""[^""\r\n]*[çğışöüÇĞİŞÖÜ][^""\r\n]*""")
+                .Select(m => relative + " " + m.Value));
+        }
+    }
+
+    string Holders(string text) => string.Join(",", Regex.Matches(text, @"\{\d+[^}]*\}").Select(m => m.Value).Order());
+
+    L.Use("en");
+    var untranslated = keys.Where(k => L.T(k) == k).ToList();
+    var mismatched = keys.Where(k => Holders(k) != Holders(L.T(k))).ToList();
+    // Birleştirilen metinlerde baştaki ve sondaki boşluk kaybolmamalı.
+    string Edges(string text) => text[..^text.TrimStart().Length] + "|" + text[text.TrimEnd().Length..];
+    mismatched.AddRange(keys.Where(k => Edges(k) != Edges(L.T(k))));
+    L.Use("tr");
+
+    foreach (string problem in unwrapped.Concat(untranslated).Concat(mismatched))
+        Console.WriteLine("  dil: " + problem);
+
+    Check("metinler bulundu", keys.Count > 400);
+    Check("Türkçe metin çeviri dışında kalmaz", unwrapped.Count == 0);
+    Check("her metnin İngilizcesi var", untranslated.Count == 0);
+    Check("yer tutucular korunur", mismatched.Count == 0);
 }
 finally
 {

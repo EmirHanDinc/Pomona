@@ -68,7 +68,7 @@ namespace Pomona.Services
         private Task<string> RunAsync(params string[] arguments) => Task.Run(async () =>
         {
             if (!File.Exists(executable))
-                throw new IOException("qemu-img bulunamadı: " + executable);
+                throw new IOException(L.T("qemu-img bulunamadı: ") + executable);
 
             var startInfo = new ProcessStartInfo(executable)
             {
@@ -86,7 +86,7 @@ namespace Pomona.Services
             try
             {
                 using Process process = Process.Start(startInfo)
-                    ?? throw new IOException("qemu-img başlatılamadı.");
+                    ?? throw new IOException(L.T("qemu-img başlatılamadı."));
 
                 Task<string> output = process.StandardOutput.ReadToEndAsync();
                 Task<string> error = process.StandardError.ReadToEndAsync();
@@ -94,13 +94,13 @@ namespace Pomona.Services
                 await process.WaitForExitAsync();
 
                 if (process.ExitCode != 0)
-                    throw new IOException("qemu-img hata verdi: " + (await error).Trim());
+                    throw new IOException(L.T("qemu-img hata verdi: ") + (await error).Trim());
 
                 return await output;
             }
             catch (Win32Exception ex)
             {
-                throw new IOException("qemu-img çalıştırılamadı: " + ex.Message, ex);
+                throw new IOException(L.T("qemu-img çalıştırılamadı: ") + ex.Message, ex);
             }
         });
     }

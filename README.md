@@ -16,7 +16,7 @@
 
 [⬇️ **Kurulum dosyasını indir**](https://github.com/EmirHanDinc/Pomona/releases/latest) · [🐞 Hata bildir](https://github.com/EmirHanDinc/Pomona/issues) · [📝 Sürüm notları](CHANGELOG.md)
 
-*A desktop manager for macOS virtual machines on Windows, built on [reims-vgpu](https://github.com/steelbrain/reims-vgpu). The interface is currently Turkish only.*
+*A desktop manager for macOS virtual machines on Windows, built on [reims-vgpu](https://github.com/steelbrain/reims-vgpu). The interface is available in English and Turkish.*
 
 </div>
 
@@ -36,6 +36,8 @@
 | 🖥️ **Donanım uyumluluğu** | İşlemci, bellek, disk, ekran kartı ve sanallaştırma desteği; size uygun ayar önerisi. |
 | 🗂️ **Anlık görüntü ve yedek** | Anlık görüntü alma, yedekleme, geri yükleme ve klonlama. |
 | 🔍 **Mevcut makineleri bulma** | reims-ctl ile daha önce oluşturduğunuz makineleri tarayıp listeler. |
+| 📖 **Kurulum rehberi** | macOS kurulumunu adım adım anlatır; bitince installer'ı çıkarmayı hatırlatır. |
+| 🌍 **Türkçe ve İngilizce** | Windows dilinize göre açılır; Ayarlar'dan değiştirilebilir. |
 | 🌗 **Koyu ve açık tema** | Windows 11'e yakışan sade arayüz. |
 
 ## 📸 Ekran görüntüleri

@@ -28,6 +28,23 @@ namespace Pomona.ViewModels
         public string AudioDisplay => Toggle(Model.AudioEnabled);
         public string NetworkDisplay => Toggle(Model.NetworkEnabled);
         public string? LoadError => Model.LoadError;
+        public string SystemDisplay => Model.MacVersion ?? "macOS";
+        public bool HasInstaller => Model.Installer.Length > 0;
+
+        /// <summary>İmaj takılıyken gösterilen kurulum adımları (reims-vgpu belgelerine göre).</summary>
+        public string InstallGuide
+        {
+            get
+            {
+                bool offline = Model.Installer.Contains("offline-installer", System.StringComparison.OrdinalIgnoreCase);
+
+                return L.T("1. Makineyi başlatın; macOS Kurtarma ekranı açılır ve önce dil sorar.\n2. Disk İzlencesi'nde sanal makinenin en büyük diskini (QEMU HARDDISK veya QEMU NVMe) APFS olarak silip Disk İzlencesi'ni kapatın. Bilgisayarınızdaki dosyalara dokunulmaz.\n") +
+                       (offline
+                           ? L.T("3. Terminal'i açıp şunu yazın: sh /Volumes/Installer/install-macos.sh\n")
+                           : L.T("3. \"macOS'i Yeniden Yükle\" seçeneğini seçin (internet gerekir).\n")) +
+                       L.T("4. Kurulum bitip masaüstü açıldığında aşağıdaki düğmeyle installer'ı çıkarın.");
+            }
+        }
 
         /// <summary>reims-ctl'in bildirdiği ad; komutlar bu adla çalışır.</summary>
         public string? ReimsName { get; private set; }
@@ -69,18 +86,18 @@ namespace Pomona.ViewModels
 
         public string StateText => State switch
         {
-            VmState.Running => "ÇALIŞIYOR",
-            VmState.Stopped => "DURDU",
-            VmState.Error => "HATA",
-            _ => "BİLİNMİYOR"
+            VmState.Running => L.T("ÇALIŞIYOR"),
+            VmState.Stopped => L.T("DURDU"),
+            VmState.Error => L.T("HATA"),
+            _ => L.T("BİLİNMİYOR")
         };
 
         public string StateDetail => State switch
         {
-            VmState.Running => pid is int id ? $"Çalışıyor (PID {id})" : "Çalışıyor",
-            VmState.Stopped => "Durdu",
-            VmState.Error => LoadError ?? "Hata",
-            _ => "Doğrulanamadı: reims-ctl bu klasör için durum bildirmiyor"
+            VmState.Running => pid is int id ? L.F("Çalışıyor (PID {0})", id) : L.T("Çalışıyor"),
+            VmState.Stopped => L.T("Durdu"),
+            VmState.Error => LoadError ?? L.T("Hata"),
+            _ => L.T("Doğrulanamadı: reims-ctl bu klasör için durum bildirmiyor")
         };
 
         /// <summary>null: reims-ctl bu makine için bilgi vermedi.</summary>
@@ -100,9 +117,9 @@ namespace Pomona.ViewModels
         }
 
         private static string Or(string value) =>
-            string.IsNullOrWhiteSpace(value) ? "Belirtilmemiş" : value;
+            string.IsNullOrWhiteSpace(value) ? L.T("Belirtilmemiş") : value;
 
         private string Toggle(bool enabled) =>
-            !Model.HasConfig ? "Bilinmiyor" : enabled ? "Etkin" : "Devre dışı";
+            !Model.HasConfig ? L.T("Bilinmiyor") : enabled ? L.T("Etkin") : L.T("Devre dışı");
     }
 }

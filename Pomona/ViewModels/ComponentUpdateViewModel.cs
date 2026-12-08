@@ -49,9 +49,9 @@ namespace Pomona.ViewModels
 
         public string Description =>
             !managed
-                ? $"Bileşenler {source} üzerinden kullanılıyor; Pomona onları güncellemez."
-                : $"Kurulu paket: {installer.CurrentVersion ?? "yok"} · Pomona'nın denediği paket: " +
-                  installer.Package.Version + (CanUpdate ? "" : " (güncel)");
+                ? L.F("Bileşenler {0} üzerinden kullanılıyor; Pomona onları güncellemez.", source)
+                : L.F("Kurulu paket: {0} · Pomona'nın denediği paket: ", installer.CurrentVersion ?? L.T("yok")) +
+                  installer.Package.Version + (CanUpdate ? "" : L.T(" (güncel)"));
 
         public string Status
         {
@@ -68,9 +68,8 @@ namespace Pomona.ViewModels
             bool downloaded = installer.IsInstalled(package.Version);
 
             if (!confirm(downloaded
-                    ? $"{package.Version} paketine geçilsin mi?"
-                    : $"{package.FileName} ({package.Size >> 20} MB) indirilip kurulsun mu?\n\n" +
-                      "Şu anki paket silinmez; sorun olursa geri dönebilirsiniz."))
+                    ? L.F("{0} paketine geçilsin mi?", package.Version)
+                    : L.F("{0} ({1} MB) indirilip kurulsun mu?\n\nŞu anki paket silinmez; sorun olursa geri dönebilirsiniz.", package.FileName, package.Size >> 20)))
             {
                 return;
             }
@@ -85,13 +84,13 @@ namespace Pomona.ViewModels
                     await installer.InstallAsync(package, new Progress<string>(text => { if (isRunning) Status = text; }),
                         CancellationToken.None);
 
-                Finish($"{package.Version} paketine geçildi. Pomona'yı kapatıp yeniden açın.");
+                Finish(L.F("{0} paketine geçildi. Pomona'yı kapatıp yeniden açın.", package.Version));
             }
             catch (Exception ex) when (
                 ex is HttpRequestException or IOException or InvalidDataException or
                     UnauthorizedAccessException or OperationCanceledException)
             {
-                Finish("Güncellenemedi, eski paket kullanılmaya devam ediyor: " + ex.Message);
+                Finish(L.T("Güncellenemedi, eski paket kullanılmaya devam ediyor: ") + ex.Message);
             }
         }
 
@@ -102,17 +101,17 @@ namespace Pomona.ViewModels
 
             string previous = installer.PreviousVersion!;
 
-            if (!confirm($"{previous} paketine dönülsün mü?"))
+            if (!confirm(L.F("{0} paketine dönülsün mü?", previous)))
                 return;
 
             try
             {
                 installer.Activate(previous);
-                Finish($"{previous} paketine dönüldü. Pomona'yı kapatıp yeniden açın.");
+                Finish(L.F("{0} paketine dönüldü. Pomona'yı kapatıp yeniden açın.", previous));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Finish("Geri dönülemedi: " + ex.Message);
+                Finish(L.T("Geri dönülemedi: ") + ex.Message);
             }
         }
 
@@ -121,7 +120,7 @@ namespace Pomona.ViewModels
             if (!anyRunning())
                 return false;
 
-            Status = "Önce çalışan sanal makineleri kapatın.";
+            Status = L.T("Önce çalışan sanal makineleri kapatın.");
             return true;
         }
 
@@ -129,7 +128,7 @@ namespace Pomona.ViewModels
         {
             isRunning = false;
             Status = message;
-            log.Info("Bileşenler", message);
+            log.Info(L.T("Bileşenler"), message);
             OnPropertyChanged(nameof(Description));
             OnPropertyChanged(nameof(CanUpdate));
             OnPropertyChanged(nameof(CanRollback));

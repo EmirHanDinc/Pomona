@@ -32,6 +32,9 @@ namespace Pomona.Services
         public static string ScanLocationsFile =>
             Path.Combine(DataFolder(LocalAppData), "scan-locations.txt");
 
+        public static string MacVersionsFile =>
+            Path.Combine(DataFolder(LocalAppData), "mac-versions.txt");
+
         public static string SettingsFile =>
             Path.Combine(DataFolder(LocalAppData), "settings.json");
 

@@ -22,7 +22,7 @@ namespace Pomona.ViewModels
 
     public class ManageViewModel : ViewModelBase
     {
-        private const string Working = "Çalışıyor…";
+        private static readonly string Working = L.T("Çalışıyor…");
 
         private readonly IVmBackend backend;
         private readonly SnapshotTool snapshotTool;
@@ -109,13 +109,13 @@ namespace Pomona.ViewModels
 
             PickCloneParentCommand = new RelayCommand(_ =>
             {
-                if (pickFolder("Klonun oluşturulacağı klasörü seç") is string folder)
+                if (pickFolder(L.T("Klonun oluşturulacağı klasörü seç")) is string folder)
                     CloneParent = folder;
             });
 
             PickRestoreSourceCommand = new RelayCommand(_ =>
             {
-                if (pickFolder("Yedek veya makine klasörünü seç") is string folder)
+                if (pickFolder(L.T("Yedek veya makine klasörünü seç")) is string folder)
                     RestoreSource = folder;
             });
 
@@ -193,7 +193,7 @@ namespace Pomona.ViewModels
 
         private bool HasInstaller => Installer.Length > 0;
 
-        public string InstallerText => HasInstaller ? Installer : "Takılı installer yok.";
+        public string InstallerText => HasInstaller ? Installer : L.T("Takılı installer yok.");
 
         // KLON
 
@@ -211,7 +211,7 @@ namespace Pomona.ViewModels
 
         public string? CloneProblem =>
             CloneName.Length == 0
-                ? "Klon için ad yazın."
+                ? L.T("Klon için ad yazın.")
                 : VmNames.Problem(CloneName, existingNames(), CloneTarget);
 
         private string CloneTarget =>
@@ -270,10 +270,10 @@ namespace Pomona.ViewModels
             get
             {
                 if (RestoreSource.Length == 0)
-                    return "Yedek klasörünü seçin.";
+                    return L.T("Yedek klasörünü seçin.");
 
                 if (!File.Exists(Path.Combine(RestoreSource, "vm.toml")))
-                    return "Seçilen klasörde vm.toml yok.";
+                    return L.T("Seçilen klasörde vm.toml yok.");
 
                 return VmNames.Problem(
                     RestoreName, existingNames(), Path.Combine(vmDirectory, RestoreName));
@@ -354,20 +354,20 @@ namespace Pomona.ViewModels
 
             if (ManageCommands.Set(target.ReimsName!, current, wanted) == null)
             {
-                Status = "Değişiklik yok.";
+                Status = L.T("Değişiklik yok.");
                 return;
             }
 
             string note = wanted.Graphics != current.Graphics
-                ? "\n\nGrafik değişince reims-ctl OpenCore imajını yeniden oluşturur."
+                ? L.T("\n\nGrafik değişince reims-ctl OpenCore imajını yeniden oluşturur.")
                 : "";
 
-            if (!confirm($"\"{target.Name}\" ayarları değiştirilsin mi?{note}"))
+            if (!confirm(L.F("\"{0}\" ayarları değiştirilsin mi?{1}", target.Name, note)))
                 return;
 
-            await ReimsAsync(target, "Ayarlar kaydediliyor…", true,
+            await ReimsAsync(target, L.T("Ayarlar kaydediliyor…"), true,
                 name => ManageCommands.Set(name, current, wanted)!,
-                "Ayarlar kaydedildi; sonraki başlatmada geçerli olur.");
+                L.T("Ayarlar kaydedildi; sonraki başlatmada geçerli olur."));
         }
 
         private async Task EjectAsync()
@@ -375,14 +375,13 @@ namespace Pomona.ViewModels
             VirtualMachineViewModel target = machine!;
 
             if (!confirm(
-                $"\"{target.Name}\" makinesinden installer çıkarılsın mı?\n\n" +
-                "macOS kurulumu henüz bitmediyse çıkarmayın. Installer dosyası silinmez."))
+                L.F("\"{0}\" makinesinden installer çıkarılsın mı?\n\nmacOS kurulumu henüz bitmediyse çıkarmayın. Installer dosyası silinmez.", target.Name)))
             {
                 return;
             }
 
-            await ReimsAsync(target, "Installer çıkarılıyor…", false,
-                ManageCommands.Eject, "Installer çıkarıldı.");
+            await ReimsAsync(target, L.T("Installer çıkarılıyor…"), false,
+                ManageCommands.Eject, L.T("Installer çıkarıldı."));
         }
 
         private async Task InsertAsync()
@@ -390,33 +389,32 @@ namespace Pomona.ViewModels
             VirtualMachineViewModel target = machine!;
 
             if (pickInstaller() is not string installer ||
-                !confirm($"\"{target.Name}\" makinesine sonraki başlatma için takılsın mı?\n\n{installer}"))
+                !confirm(L.F("\"{0}\" makinesine sonraki başlatma için takılsın mı?\n\n{1}", target.Name, installer)))
             {
                 return;
             }
 
-            await ReimsAsync(target, "Installer takılıyor…", false,
-                name => ManageCommands.Insert(name, installer), "Installer takıldı.");
+            await ReimsAsync(target, L.T("Installer takılıyor…"), false,
+                name => ManageCommands.Insert(name, installer), L.T("Installer takıldı."));
         }
 
         private async Task BackupAsync()
         {
             VirtualMachineViewModel target = machine!;
 
-            if (pickFolder("Yedeğin kaydedileceği klasörü seç") is not string destination ||
+            if (pickFolder(L.T("Yedeğin kaydedileceği klasörü seç")) is not string destination ||
                 !confirm(
-                    $"\"{target.Name}\" yedeklensin mi?\n\nHedef: {destination}\n\n" +
-                    "Kopyalama bitene kadar makineyi başka bir araçtan başlatmayın."))
+                    L.F("\"{0}\" yedeklensin mi?\n\nHedef: {1}\n\nKopyalama bitene kadar makineyi başka bir araçtan başlatmayın.", target.Name, destination)))
             {
                 return;
             }
 
-            await LongAsync(() => run(target, "Yedekleniyor…", true, async _ =>
+            await LongAsync(() => run(target, L.T("Yedekleniyor…"), true, async _ =>
             {
                 string folder = await VmBackup.CopyAsync(
                     target.Model, destination, Report(), cancellation!.Token);
 
-                Status = "Yedek hazır: " + folder;
+                Status = L.T("Yedek hazır: ") + folder;
                 return true;
             }), cancellable: true);
         }
@@ -431,15 +429,12 @@ namespace Pomona.ViewModels
 
             if (target.Model.Disk.Length == 0 || !File.Exists(disk))
             {
-                showWarning("Makinenin disk dosyası bulunamadı.");
+                showWarning(L.T("Makinenin disk dosyası bulunamadı."));
                 return;
             }
 
             if (!confirm(
-                $"\"{target.Name}\" diski kopyalanarak \"{name}\" oluşturulsun mu?\n\n" +
-                $"Klasör: {directory ?? Path.Combine(vmDirectory, name)}\n\n" +
-                "Klon yeni bir Mac kimliği alır; içinde macOS kuruluysa ilk açılışta " +
-                "Kurulum Yardımcısı çalışır."))
+                L.F("\"{0}\" diski kopyalanarak \"{1}\" oluşturulsun mu?\n\nKlasör: {2}\n\nKlon yeni bir Mac kimliği alır; içinde macOS kuruluysa ilk açılışta Kurulum Yardımcısı çalışır.", target.Name, name, directory ?? Path.Combine(vmDirectory, name))))
             {
                 return;
             }
@@ -447,12 +442,12 @@ namespace Pomona.ViewModels
             string[] arguments = ManageCommands.CreateFromDisk(
                 name, disk, VmSettings.From(target.Model), directory: directory);
 
-            await LongAsync(() => run(target, "Klonlanıyor…", true, async _ =>
+            await LongAsync(() => run(target, L.T("Klonlanıyor…"), true, async _ =>
             {
                 if (!await ExecuteAsync(arguments))
                     return false;
 
-                Status = $"\"{name}\" oluşturuldu.";
+                Status = L.F("\"{0}\" oluşturuldu.", name);
                 CloneName = "";
                 return true;
             }), cancellable: true);
@@ -467,7 +462,7 @@ namespace Pomona.ViewModels
 
             if (backup.Disk.Length == 0 || !File.Exists(disk))
             {
-                showWarning("Yedekte disk dosyası bulunamadı.");
+                showWarning(L.T("Yedekte disk dosyası bulunamadı."));
                 return;
             }
 
@@ -476,11 +471,10 @@ namespace Pomona.ViewModels
             bool keepIdentity = File.Exists(opencore);
 
             if (!confirm(
-                $"Bu klasörden \"{name}\" adlı yeni bir makine oluşturulsun mu?\n\n{source}\n\n" +
-                "Dosyalar kopyalanır; kaynak ve mevcut makineler değişmez." +
+                L.F("Bu klasörden \"{0}\" adlı yeni bir makine oluşturulsun mu?\n\n{1}\n\nDosyalar kopyalanır; kaynak ve mevcut makineler değişmez.", name, source) +
                 (keepIdentity
-                    ? "\nAynı Mac kimliği korunur: aslı hâlâ duruyorsa ikisini aynı anda çalıştırmayın."
-                    : "\nOpenCore imajı bulunamadı; makine yeni bir Mac kimliği alır.")))
+                    ? L.T("\nAynı Mac kimliği korunur: aslı hâlâ duruyorsa ikisini aynı anda çalıştırmayın.")
+                    : L.T("\nOpenCore imajı bulunamadı; makine yeni bir Mac kimliği alır."))))
             {
                 return;
             }
@@ -496,7 +490,7 @@ namespace Pomona.ViewModels
                 if (!await ExecuteAsync(arguments))
                     return false;
 
-                Status = $"\"{name}\" geri yüklendi.";
+                Status = L.F("\"{0}\" geri yüklendi.", name);
                 RestoreName = "";
                 return true;
             }
@@ -506,7 +500,7 @@ namespace Pomona.ViewModels
                 m.ReimsName != null && VmBackup.IsInside(source, m.FolderPath));
 
             await LongAsync(
-                () => known != null ? run(known, "Kopyalanıyor…", true, _ => Create()) : Create(),
+                () => known != null ? run(known, L.T("Kopyalanıyor…"), true, _ => Create()) : Create(),
                 cancellable: true);
         }
 
@@ -514,7 +508,7 @@ namespace Pomona.ViewModels
         {
             VirtualMachineViewModel target = machine!;
 
-            await run(target, "Anlık görüntüler okunuyor…", true, async _ =>
+            await run(target, L.T("Anlık görüntüler okunuyor…"), true, async _ =>
             {
                 await ReadSnapshotsAsync(target);
                 return true;
@@ -527,17 +521,16 @@ namespace Pomona.ViewModels
 
             if (target.Model.Settings.GetValueOrDefault(".disk_format", "qcow2") != "qcow2")
             {
-                showWarning("Anlık görüntü yalnızca qcow2 disklerde desteklenir.");
+                showWarning(L.T("Anlık görüntü yalnızca qcow2 disklerde desteklenir."));
                 return;
             }
 
             string question = action switch
             {
-                SnapshotAction.Create => $"\"{name}\" anlık görüntüsü alınsın mı?",
+                SnapshotAction.Create => L.F("\"{0}\" anlık görüntüsü alınsın mı?", name),
                 SnapshotAction.Apply =>
-                    $"Disk \"{name}\" anlık görüntüsüne DÖNDÜRÜLSÜN mü?\n\n" +
-                    "O tarihten sonra diske yazılan her şey kaybolur.",
-                _ => $"\"{name}\" anlık görüntüsü KALICI OLARAK silinsin mi?"
+                    L.F("Disk \"{0}\" anlık görüntüsüne DÖNDÜRÜLSÜN mü?\n\nO tarihten sonra diske yazılan her şey kaybolur.", name),
+                _ => L.F("\"{0}\" anlık görüntüsü KALICI OLARAK silinsin mi?", name)
             };
 
             if (!confirm(question))
@@ -545,20 +538,20 @@ namespace Pomona.ViewModels
 
             string disk = Path.Combine(target.FolderPath, target.Model.Disk);
 
-            await LongAsync(() => run(target, "Anlık görüntü işleniyor…", true, async _ =>
+            await LongAsync(() => run(target, L.T("Anlık görüntü işleniyor…"), true, async _ =>
             {
                 // Aynı adlı iki görüntü, hangisinin kullanılacağını belirsizleştirir.
                 if (action == SnapshotAction.Create &&
                     (await snapshotTool.ListAsync(disk)).Any(s => s.Name == name))
                 {
-                    showWarning("Bu adda bir anlık görüntü zaten var.");
+                    showWarning(L.T("Bu adda bir anlık görüntü zaten var."));
                     return false;
                 }
 
                 await snapshotTool.ChangeAsync(action, disk, name);
                 await ReadSnapshotsAsync(target);
 
-                Status = "Anlık görüntü işlemi tamamlandı.";
+                Status = L.T("Anlık görüntü işlemi tamamlandı.");
                 SnapshotName = "";
                 return true;
             }), cancellable: false);
@@ -575,7 +568,7 @@ namespace Pomona.ViewModels
 
             Snapshots = list;
             SelectedSnapshot = null;
-            Status = list.Count == 0 ? "Anlık görüntü yok." : $"{list.Count} anlık görüntü.";
+            Status = list.Count == 0 ? L.T("Anlık görüntü yok.") : L.F("{0} anlık görüntü.", list.Count);
         }
 
         private async Task UnregisterAsync()
@@ -583,16 +576,13 @@ namespace Pomona.ViewModels
             VirtualMachineViewModel target = machine!;
 
             if (!confirm(
-                $"\"{target.Name}\" reims-ctl listesinden kaldırılsın mı?\n\n" +
-                $"Disk ve diğer dosyalar silinmez:\n{target.FolderPath}\n\n" +
-                "reims-ctl'de yeniden kaydetme komutu yoktur. Tekrar kullanmak için " +
-                "\"Yedekten Geri Yükle\" ile bu klasörden bir kopya oluşturmanız gerekir."))
+                L.F("\"{0}\" reims-ctl listesinden kaldırılsın mı?\n\nDisk ve diğer dosyalar silinmez:\n{1}\n\nreims-ctl'de yeniden kaydetme komutu yoktur. Tekrar kullanmak için \"Yedekten Geri Yükle\" ile bu klasörden bir kopya oluşturmanız gerekir.", target.Name, target.FolderPath)))
             {
                 return;
             }
 
-            await ReimsAsync(target, "Listeden kaldırılıyor…", true,
-                ManageCommands.Unregister, "Listeden kaldırıldı; dosyalar yerinde duruyor.");
+            await ReimsAsync(target, L.T("Listeden kaldırılıyor…"), true,
+                ManageCommands.Unregister, L.T("Listeden kaldırıldı; dosyalar yerinde duruyor."));
         }
 
         private async Task DeleteAsync()
@@ -606,17 +596,15 @@ namespace Pomona.ViewModels
             }
 
             if (!confirm(
-                $"\"{target.Name}\" ve TÜM DOSYALARI KALICI OLARAK silinsin mi?\n\n" +
-                $"{target.FolderPath}\n\n" +
-                "Sanal disk, içindeki işletim sistemi ve veriler geri getirilemez."))
+                L.F("\"{0}\" ve TÜM DOSYALARI KALICI OLARAK silinsin mi?\n\n{1}\n\nSanal disk, içindeki işletim sistemi ve veriler geri getirilemez.", target.Name, target.FolderPath)))
             {
                 return;
             }
 
             DeleteConfirmation = "";
 
-            await ReimsAsync(target, "Siliniyor…", true,
-                ManageCommands.DeleteWithFiles, "Makine ve dosyaları silindi.");
+            await ReimsAsync(target, L.T("Siliniyor…"), true,
+                ManageCommands.DeleteWithFiles, L.T("Makine ve dosyaları silindi."));
         }
 
         private string? DeleteBlocker(VirtualMachineViewModel target)
@@ -624,7 +612,7 @@ namespace Pomona.ViewModels
             if (Path.GetFileName(target.FolderPath)
                 .Contains("backup", StringComparison.OrdinalIgnoreCase))
             {
-                return "Yedek klasörleri uygulamadan silinmez.";
+                return L.T("Yedek klasörleri uygulamadan silinmez.");
             }
 
             foreach (VirtualMachineViewModel other in machines())
@@ -638,7 +626,7 @@ namespace Pomona.ViewModels
                         Path.Combine(other.FolderPath, value), target.FolderPath));
 
                 if (uses || VmBackup.IsInside(other.FolderPath, target.FolderPath))
-                    return $"\"{other.Name}\" bu klasördeki dosyaları kullanıyor; silinmedi.";
+                    return L.F("\"{0}\" bu klasördeki dosyaları kullanıyor; silinmedi.", other.Name);
             }
 
             return null;
@@ -665,7 +653,7 @@ namespace Pomona.ViewModels
 
             if (!result.Success)
             {
-                Status = "İşlem başarısız oldu.";
+                Status = L.T("İşlem başarısız oldu.");
                 showWarning(result.Error ?? Status);
             }
 
@@ -685,17 +673,16 @@ namespace Pomona.ViewModels
                 changed = await work();
 
                 if (!changed && Status == Working)
-                    Status = "İşlem yapılmadı.";
+                    Status = L.T("İşlem yapılmadı.");
             }
             catch (OperationCanceledException)
             {
-                Status = "İptal edildi. reims-ctl yarım bir klasör bırakmış olabilir; " +
-                         "otomatik silinmedi.";
+                Status = L.T("İptal edildi. reims-ctl yarım bir klasör bırakmış olabilir; otomatik silinmedi.");
             }
             catch (Exception ex)
             {
-                Status = "İşlem başarısız oldu.";
-                showWarning("İşlem başarısız oldu:\n" + ex.Message);
+                Status = L.T("İşlem başarısız oldu.");
+                showWarning(L.T("İşlem başarısız oldu:\n") + ex.Message);
             }
             finally
             {
@@ -732,7 +719,7 @@ namespace Pomona.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        showWarning("İşlem başarısız oldu:\n" + ex.Message);
+                        showWarning(L.T("İşlem başarısız oldu:\n") + ex.Message);
                     }
                 },
                 _ => allowed());

@@ -23,7 +23,7 @@ namespace Pomona.Services
             string root = Path.GetFullPath(destinationRoot);
 
             if (IsInside(root, source))
-                throw new IOException("Yedek, makinenin kendi klasörünün içine alınamaz.");
+                throw new IOException(L.T("Yedek, makinenin kendi klasörünün içine alınamaz."));
 
             RequireInFolder(vm, source);
 
@@ -33,7 +33,7 @@ namespace Pomona.Services
             string partial = target + ".partial";
 
             if (Directory.Exists(target) || Directory.Exists(partial))
-                throw new IOException("Yedek klasörü zaten var: " + target);
+                throw new IOException(L.T("Yedek klasörü zaten var: ") + target);
 
             List<FileInfo> files = new DirectoryInfo(source)
                 .EnumerateFiles("*", SearchOption.AllDirectories)
@@ -45,7 +45,7 @@ namespace Pomona.Services
 
             if (total > free)
                 throw new IOException(
-                    $"Hedefte yer yok: {total / 1e9:0.#} GB gerekiyor, {free / 1e9:0.#} GB boş.");
+                    L.F("Hedefte yer yok: {0:0.#} GB gerekiyor, {1:0.#} GB boş.", total / 1e9, free / 1e9));
 
             try
             {
@@ -78,7 +78,7 @@ namespace Pomona.Services
                         if (percent != shown)
                         {
                             shown = percent;
-                            progress.Report($"Kopyalanıyor: %{percent} · {file.Name}");
+                            progress.Report(L.F("Kopyalanıyor: %{0} · {1}", percent, file.Name));
                         }
                     }
                 }
@@ -96,7 +96,7 @@ namespace Pomona.Services
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    progress.Report("Yarım yedek silinemedi: " + partial);
+                    progress.Report(L.T("Yarım yedek silinemedi: ") + partial);
                 }
 
                 throw;
@@ -117,7 +117,7 @@ namespace Pomona.Services
         private static void RequireInFolder(VirtualMachine vm, string folder)
         {
             if (!vm.HasConfig || vm.Disk.Length == 0)
-                throw new IOException("vm.toml içinde disk bilgisi yok; yedek alınmadı.");
+                throw new IOException(L.T("vm.toml içinde disk bilgisi yok; yedek alınmadı."));
 
             foreach (string key in new[]
                      { ".disk", "q35.opencore", "q35.firmware_code", "q35.firmware_vars" })
@@ -131,7 +131,7 @@ namespace Pomona.Services
 
                 if (!IsInside(path, folder) || !File.Exists(path))
                     throw new IOException(
-                        $"\"{value}\" makine klasörünün içinde bulunamadı; yedek alınmadı.");
+                        L.F("\"{0}\" makine klasörünün içinde bulunamadı; yedek alınmadı.", value));
             }
         }
     }

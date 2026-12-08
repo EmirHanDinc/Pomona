@@ -35,30 +35,30 @@ namespace Pomona.Services
 
             var sections = new List<DetailSection>
             {
-                Section("GENEL",
-                    ("Profil", vm.Profile),
-                    ("Kapanma süresi (reims-ctl)", Suffix(Setting(".stop_timeout_secs"), " sn")),
-                    ("Makine klasörü", folder)),
-                Section("DONANIM",
-                    ("İşlemci", vm.CPUs > 0 ? vm.CpuDisplay : ""),
-                    ("Bellek", vm.MemoryMiB > 0 ? vm.MemoryDisplay : ""),
-                    ("CPU modeli", Setting("q35.cpu_model")),
-                    ("CPU özellikleri", Setting("q35.cpu_flags"))),
-                Section("DİSK",
-                    ("Disk dosyası", vm.Disk),
-                    ("Biçim", Setting(".disk_format")),
-                    ("Sanal boyut", VirtualSize(folder, vm.Disk, Setting(".disk_format"))),
-                    ("Ana makinede kapladığı", vm.DiskFileBytes is long used ? Size(used) : ""),
-                    ("Kurulum imajı", FileState(folder, Setting("q35.installer"), "Takılı değil"))),
-                Section("AĞ, SES VE GÖRÜNTÜ",
-                    ("Ağ", Toggle(vm, vm.NetworkEnabled)),
-                    ("MAC adresi", Setting("network.mac")),
-                    ("Ses", Toggle(vm, vm.AudioEnabled)),
-                    ("Grafik altyapısı", vm.Graphics),
-                    ("Çözünürlük", vm.Resolution)),
-                Section("FIRMWARE VE ÖNYÜKLEYİCİ",
-                    ("OVMF kodu", FileState(folder, Setting("q35.firmware_code"), "")),
-                    ("OVMF değişkenleri", FileState(folder, Setting("q35.firmware_vars"), "")),
+                Section(L.T("GENEL"),
+                    (L.T("Profil"), vm.Profile),
+                    (L.T("Kapanma süresi (reims-ctl)"), Suffix(Setting(".stop_timeout_secs"), L.T(" sn"))),
+                    (L.T("Makine klasörü"), folder)),
+                Section(L.T("DONANIM"),
+                    (L.T("İşlemci"), vm.CPUs > 0 ? vm.CpuDisplay : ""),
+                    (L.T("Bellek"), vm.MemoryMiB > 0 ? vm.MemoryDisplay : ""),
+                    (L.T("CPU modeli"), Setting("q35.cpu_model")),
+                    (L.T("CPU özellikleri"), Setting("q35.cpu_flags"))),
+                Section(L.T("DİSK"),
+                    (L.T("Disk dosyası"), vm.Disk),
+                    (L.T("Biçim"), Setting(".disk_format")),
+                    (L.T("Sanal boyut"), VirtualSize(folder, vm.Disk, Setting(".disk_format"))),
+                    (L.T("Ana makinede kapladığı"), vm.DiskFileBytes is long used ? Size(used) : ""),
+                    (L.T("Kurulum imajı"), FileState(folder, Setting("q35.installer"), L.T("Takılı değil")))),
+                Section(L.T("AĞ, SES VE GÖRÜNTÜ"),
+                    (L.T("Ağ"), Toggle(vm, vm.NetworkEnabled)),
+                    (L.T("MAC adresi"), Setting("network.mac")),
+                    (L.T("Ses"), Toggle(vm, vm.AudioEnabled)),
+                    (L.T("Grafik altyapısı"), vm.Graphics),
+                    (L.T("Çözünürlük"), vm.Resolution)),
+                Section(L.T("FIRMWARE VE ÖNYÜKLEYİCİ"),
+                    (L.T("OVMF kodu"), FileState(folder, Setting("q35.firmware_code"), "")),
+                    (L.T("OVMF değişkenleri"), FileState(folder, Setting("q35.firmware_vars"), "")),
                     ("OpenCore", FileState(folder, Setting("q35.opencore"), "")))
             };
 
@@ -88,7 +88,7 @@ namespace Pomona.Services
             value.Length == 0 ? "" : value + suffix;
 
         private static string Toggle(VirtualMachine vm, bool enabled) =>
-            !vm.HasConfig ? "Bilinmiyor" : enabled ? "Etkin" : "Devre dışı";
+            !vm.HasConfig ? L.T("Bilinmiyor") : enabled ? L.T("Etkin") : L.T("Devre dışı");
 
         private static string Size(long bytes) =>
             bytes >= 1L << 30
@@ -106,11 +106,11 @@ namespace Pomona.Services
 
                 return info.Exists
                     ? $"{file} · {Size(info.Length)}"
-                    : $"{file} · DOSYA BULUNAMADI";
+                    : L.F("{0} · DOSYA BULUNAMADI", file);
             }
             catch (Exception ex) when (IsFileError(ex))
             {
-                return $"{file} · okunamadı";
+                return L.F("{0} · okunamadı", file);
             }
         }
 
@@ -136,37 +136,37 @@ namespace Pomona.Services
             }
             catch (Exception ex) when (IsFileError(ex))
             {
-                return "Okunamadı";
+                return L.T("Okunamadı");
             }
         }
 
         private static string ReadConfig(string path)
         {
             if (!File.Exists(path))
-                return "Bu klasörde vm.toml yok.";
+                return L.T("Bu klasörde vm.toml yok.");
 
             try
             {
                 using FileStream stream = OpenShared(path);
 
                 if (stream.Length > ConfigMaxBytes)
-                    return "vm.toml beklenenden büyük; gösterilmiyor.";
+                    return L.T("vm.toml beklenenden büyük; gösterilmiyor.");
 
                 using var reader = new StreamReader(stream);
                 return reader.ReadToEnd();
             }
             catch (Exception ex) when (IsFileError(ex))
             {
-                return "vm.toml okunamadı: " + ex.Message;
+                return L.T("vm.toml okunamadı: ") + ex.Message;
             }
         }
 
         private static (string Title, string Text) NewestLog(string? directory)
         {
-            const string title = "GÜNLÜK";
+            string title = L.T("GÜNLÜK");
 
             if (directory == null)
-                return (title, "Günlük klasörü yok.");
+                return (title, L.T("Günlük klasörü yok."));
 
             try
             {
@@ -176,7 +176,7 @@ namespace Pomona.Services
                     .FirstOrDefault();
 
                 if (newest == null)
-                    return (title, "Henüz günlük dosyası yok.");
+                    return (title, L.T("Henüz günlük dosyası yok."));
 
                 using FileStream stream = OpenShared(newest.FullName);
 
@@ -194,11 +194,11 @@ namespace Pomona.Services
 
                 return (
                     $"{title} · {newest.Name} · {newest.LastWriteTime:g}",
-                    text.Length == 0 ? "Günlük boş." : text.TrimEnd());
+                    text.Length == 0 ? L.T("Günlük boş.") : text.TrimEnd());
             }
             catch (Exception ex) when (IsFileError(ex))
             {
-                return (title, "Günlük okunamadı: " + ex.Message);
+                return (title, L.T("Günlük okunamadı: ") + ex.Message);
             }
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Pomona.Models;
@@ -28,6 +29,7 @@ namespace Pomona.ViewModels
         private readonly Func<string, bool> confirm;
         private readonly Func<IEnumerable<string>> existingNames;
         private readonly Func<Task> created;
+        private int? percent;
 
         private readonly Queue<string> logTail = new();
         private CancellationTokenSource? cancellation;
@@ -100,6 +102,26 @@ namespace Pomona.ViewModels
                 _ => !IsRunning);
         }
 
+        /// <summary>Oluşturulan makinenin klasörü ve seçilen macOS sürümü (bilinmiyorsa null).</summary>
+        public Action<string, string?>? Created { get; set; }
+
+        /// <summary>İndirme veya dönüştürme yüzdesi; bilinmiyorsa null.</summary>
+        public int? Percent
+        {
+            get => percent;
+            private set
+            {
+                if (Set(ref percent, value))
+                {
+                    OnPropertyChanged(nameof(IsPercentUnknown));
+                    OnPropertyChanged(nameof(PercentValue));
+                }
+            }
+        }
+
+        public bool IsPercentUnknown => IsRunning && percent == null;
+        public int PercentValue => percent ?? 0;
+
         public RelayCommand CreateCommand { get; }
         public RelayCommand CancelCommand { get; }
         public RelayCommand BrowseCommand { get; }
@@ -112,11 +134,11 @@ namespace Pomona.ViewModels
         // reims-ctl yalnızca macOS kurar.
         public OsChoice[] OsChoices { get; } =
         {
-            new("latest", "En yeni macOS", "Apple'daki son sürüm"),
-            new("tahoe", "macOS Tahoe", "Sürüm 26"),
-            new("sequoia", "macOS Sequoia", "Sürüm 15"),
-            new("sonoma", "macOS Sonoma", "Sürüm 14"),
-            new("ventura", "macOS Ventura", "Sürüm 13")
+            new("latest", L.T("En yeni macOS"), L.T("Apple'daki son sürüm")),
+            new("tahoe", "macOS Tahoe", L.T("Sürüm 26")),
+            new("sequoia", "macOS Sequoia", L.T("Sürüm 15")),
+            new("sonoma", "macOS Sonoma", L.T("Sürüm 14")),
+            new("ventura", "macOS Ventura", L.T("Sürüm 13"))
         };
 
         public string Name { get => name; set => Change(ref name, value); }
@@ -182,20 +204,20 @@ namespace Pomona.ViewModels
                 if (!int.TryParse(DiskSizeText, out int disk) ||
                     disk < MinimumDiskGiB || disk > MaximumDiskGiB)
                 {
-                    return $"Disk boyutu {MinimumDiskGiB} ile {MaximumDiskGiB} GB arasında olmalı.";
+                    return L.F("Disk boyutu {0} ile {1} GB arasında olmalı.", MinimumDiskGiB, MaximumDiskGiB);
                 }
 
                 if (!UseDownload)
                 {
                     if (!File.Exists(InstallerPath))
-                        return "Bir installer dosyası seçin (.img veya .dmg).";
+                        return L.T("Bir installer dosyası seçin (.img veya .dmg).");
 
                     string extension = Path.GetExtension(InstallerPath);
 
                     if (!extension.Equals(".img", StringComparison.OrdinalIgnoreCase) &&
                         !extension.Equals(".dmg", StringComparison.OrdinalIgnoreCase))
                     {
-                        return "Installer dosyası .img veya .dmg olmalı.";
+                        return L.T("Installer dosyası .img veya .dmg olmalı.");
                     }
                 }
 
@@ -213,20 +235,18 @@ namespace Pomona.ViewModels
                 if (host.FreeMemoryGiB > 0 && MemoryGiB > host.FreeMemoryGiB)
                 {
                     lines.Add(
-                        $"Şu an boş bellek {host.FreeMemoryGiB:0.#} GB. Bu makineyi başlatmadan " +
-                        "önce çalışan diğer makineleri kapatmanız gerekebilir.");
+                        L.F("Şu an boş bellek {0:0.#} GB. Bu makineyi başlatmadan önce çalışan diğer makineleri kapatmanız gerekebilir.", host.FreeMemoryGiB));
                 }
 
                 if (host.FreeDiskGiB is double free &&
                     int.TryParse(DiskSizeText, out int disk) && disk > free)
                 {
                     lines.Add(
-                        $"Diskte {free:0} GB boş yer var. Sanal disk kullandıkça büyür ve " +
-                        "yer biterse makine hata verir.");
+                        L.F("Diskte {0:0} GB boş yer var. Sanal disk kullandıkça büyür ve yer biterse makine hata verir.", free));
                 }
 
                 if (UseDownload && Offline && Network)
-                    lines.Add("Çevrimdışı kurulumda ağı kapatmanız önerilir.");
+                    lines.Add(L.T("Çevrimdışı kurulumda ağı kapatmanız önerilir."));
 
                 return lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
             }
@@ -275,24 +295,22 @@ namespace Pomona.ViewModels
 
             string source = request.InstallerPath != null
                 ? "Installer: " + Path.GetFileName(request.InstallerPath)
-                : $"macOS {request.MacOsVersion} Apple'dan indirilecek " +
-                  (request.Offline ? "(13–20 GB)" : "(yaklaşık 1 GB)");
+                : L.F("macOS {0} Apple'dan indirilecek ", request.MacOsVersion) +
+                  (request.Offline ? "(13–20 GB)" : L.T("(yaklaşık 1 GB)"));
 
             if (!confirm(
-                $"\"{request.Name}\" oluşturulsun mu?\n\n" +
-                $"{request.Cpus} vCPU · {request.MemoryGiB} GB bellek · {request.DiskGiB} GB disk\n" +
-                $"{source}\n" +
-                $"Klasör: {TargetFolder}\n\n" +
-                "OpenCore ve firmware dosyaları internetten indirilebilir. " +
-                "Makine otomatik başlatılmaz."))
+                L.F("\"{0}\" oluşturulsun mu?\n\n{1} vCPU · {2} GB bellek · {3} GB disk\n{4}\nKlasör: {5}\n\nOpenCore ve firmware dosyaları internetten indirilebilir. Makine otomatik başlatılmaz.", request.Name, request.Cpus, request.MemoryGiB, request.DiskGiB, source, TargetFolder)))
             {
                 return;
             }
 
             cancellation = new CancellationTokenSource();
             logTail.Clear();
-            Log = "Başlıyor…";
+            Log = L.T("Başlıyor…");
+            Percent = null;
             IsRunning = true;
+            OnPropertyChanged(nameof(IsPercentUnknown));
+            string folder = TargetFolder;
 
             // Progress, bildirimleri arayüz iş parçacığına taşır.
             var progress = new Progress<string>(Append);
@@ -304,39 +322,38 @@ namespace Pomona.ViewModels
 
                 if (!result.Success)
                 {
-                    Append("Oluşturma başarısız oldu.");
-                    showWarning($"{request.Name} oluşturulamadı.\n\n{result.Error}");
+                    Append(L.T("Oluşturma başarısız oldu."));
+                    showWarning(L.F("{0} oluşturulamadı.\n\n{1}", request.Name, result.Error));
                     return;
                 }
 
                 Name = "";
+                Created?.Invoke(folder, request.MacOsVersion is string chosen && chosen != "latest"
+                    ? MacVersions.FromInstaller("macOS-" + chosen)
+                    : null);
                 await created();
 
                 // reims-ctl'in İngilizce çıktısı yerine kurulum adımları gösterilir.
                 Log =
-                    $"\"{request.Name}\" oluşturuldu. Sanal Makineler sayfasından başlatabilirsiniz.\n\n" +
-                    "macOS kurulumu:\n" +
-                    "1. Makineyi başlatın; installer macOS Kurtarma ekranını açar.\n" +
-                    "2. Disk İzlencesi'nde en büyük sanal diski (\"QEMU HARDDISK\" veya \"QEMU NVMe\") APFS olarak silin.\n" +
-                    "3. Disk İzlencesi'ni kapatıp macOS'i yeniden yükle seçeneğini seçin.\n" +
-                    "4. Kurulum bitince makinenin Yönetim sekmesinden installer'ı çıkarın.";
+                    L.F("\"{0}\" oluşturuldu. Sanal Makineler sayfasından başlatabilirsiniz.\n\nmacOS kurulumu:\n1. Makineyi başlatın; installer macOS Kurtarma ekranını açar.\n2. Disk İzlencesi'nde en büyük sanal diski (\"QEMU HARDDISK\" veya \"QEMU NVMe\") APFS olarak silin.\n3. Disk İzlencesi'ni kapatıp macOS'i yeniden yükle seçeneğini seçin.\n4. Kurulum bitince makinenin Yönetim sekmesinden installer'ı çıkarın.", request.Name);
             }
             catch (OperationCanceledException)
             {
-                Append("Oluşturma iptal edildi.");
+                Append(L.T("Oluşturma iptal edildi."));
                 showWarning(
-                    "Oluşturma iptal edildi. Yarım kalan dosyalar şu klasörde olabilir; " +
-                    "otomatik silinmedi:\n" + Path.Combine(vmDirectory, request.Name));
+                    L.T("Oluşturma iptal edildi. Yarım kalan dosyalar şu klasörde olabilir; otomatik silinmedi:\n") + Path.Combine(vmDirectory, request.Name));
             }
             catch (Exception ex)
             {
-                showWarning("Oluşturma sırasında hata oluştu:\n" + ex.Message);
+                showWarning(L.T("Oluşturma sırasında hata oluştu:\n") + ex.Message);
             }
             finally
             {
                 cancellation.Dispose();
                 cancellation = null;
                 IsRunning = false;
+                Percent = null;
+                OnPropertyChanged(nameof(IsPercentUnknown));
                 Revalidate();
             }
         }
@@ -371,8 +388,13 @@ namespace Pomona.ViewModels
             }
         }
 
+        private static readonly Regex PercentPattern = new(@": (\d{1,3})% of ");
+
         private void Append(string line)
         {
+            Match match = PercentPattern.Match(line);
+            Percent = match.Success ? Math.Min(int.Parse(match.Groups[1].Value), 100) : null;
+
             logTail.Enqueue(line);
 
             while (logTail.Count > LogLines)

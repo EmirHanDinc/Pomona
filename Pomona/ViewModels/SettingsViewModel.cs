@@ -18,6 +18,11 @@ namespace Pomona.ViewModels
         string ActiveQemu,
         ComponentUpdateViewModel? Components = null);
 
+    public sealed record LanguageChoice(string Code, string Title)
+    {
+        public override string ToString() => Title;
+    }
+
     public sealed record RescanChoice(int Minutes, string Title)
     {
         public override string ToString() => Title;
@@ -39,6 +44,7 @@ namespace Pomona.ViewModels
         private int rescanMinutes;
         private bool startWithWindows;
         private bool checkForUpdates;
+        private string language = "";
         private string? selectedLocation;
         private string status = "";
 
@@ -62,14 +68,14 @@ namespace Pomona.ViewModels
             BrowseQemuCommand = new RelayCommand(_ =>
                 QemuPath = options.PickProgram("qemu-system-x86_64.exe") ?? QemuPath);
             BrowseVmFolderCommand = new RelayCommand(_ =>
-                VmFolder = options.PickFolder("Yeni makinelerin oluşturulacağı klasörü seç") ?? VmFolder);
+                VmFolder = options.PickFolder(L.T("Yeni makinelerin oluşturulacağı klasörü seç")) ?? VmFolder);
 
             AddLocationCommand = new RelayCommand(_ =>
             {
-                if (options.PickFolder("Sanal makinelerin bulunduğu klasörü seç") is string folder &&
+                if (options.PickFolder(L.T("Sanal makinelerin bulunduğu klasörü seç")) is string folder &&
                     locations.Add(folder))
                 {
-                    LocationsChanged("Tarama konumu eklendi: " + folder);
+                    LocationsChanged(L.T("Tarama konumu eklendi: ") + folder);
                 }
             });
 
@@ -79,14 +85,14 @@ namespace Pomona.ViewModels
                     string folder = SelectedLocation!;
 
                     if (locations.Remove(folder))
-                        LocationsChanged("Tarama konumu kaldırıldı (dosyalar silinmedi): " + folder);
+                        LocationsChanged(L.T("Tarama konumu kaldırıldı (dosyalar silinmedi): ") + folder);
                 },
                 _ => SelectedLocation != null);
 
             RestoreLocationsCommand = new RelayCommand(_ =>
             {
                 locations.RestoreDefaults();
-                LocationsChanged("Varsayılan tarama konumları eklendi.");
+                LocationsChanged(L.T("Varsayılan tarama konumları eklendi."));
             });
 
             Refresh();
@@ -107,14 +113,14 @@ namespace Pomona.ViewModels
 
         public RescanChoice[] RescanChoices { get; } =
         {
-            new(0, "Kapalı"),
-            new(1, "Her dakika"),
-            new(5, "5 dakikada bir"),
-            new(15, "15 dakikada bir")
+            new(0, L.T("Kapalı")),
+            new(1, L.T("Her dakika")),
+            new(5, L.T("5 dakikada bir")),
+            new(15, L.T("15 dakikada bir"))
         };
 
-        public string ActiveReimsCtl => "Şu an kullanılan: " + options.ActiveReimsCtl;
-        public string ActiveQemu => "Şu an kullanılan: " + options.ActiveQemu;
+        public string ActiveReimsCtl => L.T("Şu an kullanılan: ") + options.ActiveReimsCtl;
+        public string ActiveQemu => L.T("Şu an kullanılan: ") + options.ActiveQemu;
 
         public string ReimsCtlPath { get => reimsCtlPath; set => Set(ref reimsCtlPath, value); }
         public string QemuPath { get => qemuPath; set => Set(ref qemuPath, value); }
@@ -125,6 +131,15 @@ namespace Pomona.ViewModels
         public bool StartWithWindows { get => startWithWindows; set => Set(ref startWithWindows, value); }
         public bool CheckForUpdates { get => checkForUpdates; set => Set(ref checkForUpdates, value); }
         public ComponentUpdateViewModel? Components => options.Components;
+        public string Language { get => language; set => Set(ref language, value); }
+
+        // Dil adları kendi dillerinde yazılır.
+        public LanguageChoice[] LanguageChoices { get; } =
+        {
+            new("", "Windows"),
+            new("tr", "Türkçe"),
+            new("en", "English")
+        };
 
         public string? SelectedLocation
         {
@@ -150,6 +165,7 @@ namespace Pomona.ViewModels
             ScanOnStartup = saved.ScanOnStartup;
             RescanMinutes = saved.RescanMinutes;
             CheckForUpdates = saved.CheckForUpdates;
+            Language = saved.Language;
             Status = "";
 
             try
@@ -158,7 +174,7 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
             {
-                log.Warn("Ayarlar", "Açılışta başlatma durumu okunamadı: " + ex.Message);
+                log.Warn(L.T("Ayarlar"), L.T("Açılışta başlatma durumu okunamadı: ") + ex.Message);
             }
 
             ShowLocations();
@@ -168,20 +184,20 @@ namespace Pomona.ViewModels
         public string? Problem()
         {
             if (ReimsCtlPath.Length > 0 && !IsProgram(ReimsCtlPath, "reims-ctl.exe"))
-                return "reims-ctl yolu var olan bir reims-ctl.exe dosyası olmalı.";
+                return L.T("reims-ctl yolu var olan bir reims-ctl.exe dosyası olmalı.");
 
             if (QemuPath.Length > 0 && !IsProgram(QemuPath, "qemu-system-x86_64.exe"))
-                return "QEMU yolu var olan bir qemu-system-x86_64.exe dosyası olmalı.";
+                return L.T("QEMU yolu var olan bir qemu-system-x86_64.exe dosyası olmalı.");
 
             if (VmFolder.Length == 0)
                 return null;
 
             if (!Path.IsPathFullyQualified(VmFolder) || !Directory.Exists(VmFolder))
-                return "Makine klasörü var olan, tam bir klasör yolu olmalı.";
+                return L.T("Makine klasörü var olan, tam bir klasör yolu olmalı.");
 
             // Tarayıcı adında "backup" geçen klasörleri atlar.
             return VmFolder.Contains("backup", StringComparison.OrdinalIgnoreCase)
-                ? "Adında \"backup\" geçen bir klasör makine klasörü olamaz."
+                ? L.T("Adında \"backup\" geçen bir klasör makine klasörü olamaz.")
                 : null;
         }
 
@@ -211,7 +227,8 @@ namespace Pomona.ViewModels
                 LightTheme = LightTheme,
                 ScanOnStartup = ScanOnStartup,
                 RescanMinutes = RescanMinutes,
-                CheckForUpdates = CheckForUpdates
+                CheckForUpdates = CheckForUpdates,
+                Language = Language
             };
 
             try
@@ -221,28 +238,29 @@ namespace Pomona.ViewModels
                 if (options.Startup != null && options.Startup.IsEnabled != StartWithWindows)
                 {
                     options.Startup.Set(StartWithWindows);
-                    log.Info("Ayarlar", StartWithWindows
-                        ? "Windows açılışında başlatma açıldı."
-                        : "Windows açılışında başlatma kapatıldı.");
+                    log.Info(L.T("Ayarlar"), StartWithWindows
+                        ? L.T("Windows açılışında başlatma açıldı.")
+                        : L.T("Windows açılışında başlatma kapatıldı."));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
             {
-                showWarning("Ayarlar kaydedilemedi:\n" + ex.Message);
+                showWarning(L.T("Ayarlar kaydedilemedi:\n") + ex.Message);
                 return;
             }
 
             // Özel makine klasörü taranmazsa oluşturulan makineler görünmez.
             if (VmFolder.Length > 0 && locations.Add(VmFolder))
-                LocationsChanged("Makine klasörü tarama konumlarına eklendi: " + VmFolder);
+                LocationsChanged(L.T("Makine klasörü tarama konumlarına eklendi: ") + VmFolder);
 
             bool restart = before.ReimsCtlPath != wanted.ReimsCtlPath || before.QemuPath != wanted.QemuPath ||
-                           before.VmFolder != wanted.VmFolder || before.LightTheme != wanted.LightTheme;
+                           before.VmFolder != wanted.VmFolder || before.LightTheme != wanted.LightTheme ||
+                           before.Language != wanted.Language;
 
-            log.Info("Ayarlar", "Ayarlar kaydedildi.");
+            log.Info(L.T("Ayarlar"), L.T("Ayarlar kaydedildi."));
             Status = restart
-                ? "Kaydedildi. Yol, klasör ve tema değişiklikleri program yeniden açılınca uygulanır."
-                : "Kaydedildi.";
+                ? L.T("Kaydedildi. Yol, klasör ve tema değişiklikleri program yeniden açılınca uygulanır.")
+                : L.T("Kaydedildi.");
             Saved?.Invoke(this, EventArgs.Empty);
         }
 
@@ -254,10 +272,10 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                showWarning("Konumlar kaydedilemedi:\n" + ex.Message);
+                showWarning(L.T("Konumlar kaydedilemedi:\n") + ex.Message);
             }
 
-            log.Info("Ayarlar", message);
+            log.Info(L.T("Ayarlar"), message);
             ShowLocations();
             Status = message;
             _ = rescan();

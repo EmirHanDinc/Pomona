@@ -23,9 +23,9 @@ namespace Pomona.Services
 
         public string LevelText => Level switch
         {
-            LogLevel.Error => "Hata",
-            LogLevel.Warning => "Uyarı",
-            _ => "Bilgi"
+            LogLevel.Error => L.T("Hata"),
+            LogLevel.Warning => L.T("Uyarı"),
+            _ => L.T("Bilgi")
         };
     }
 
@@ -186,9 +186,9 @@ namespace Pomona.Services
             if (result.Error != lastQueryError)
             {
                 if (result.Error != null)
-                    log.Error(Source, "Durum sorgusu başarısız: " + result.Error);
+                    log.Error(Source, L.T("Durum sorgusu başarısız: ") + result.Error);
                 else
-                    log.Info(Source, "Durum sorgusu yeniden çalışıyor.");
+                    log.Info(Source, L.T("Durum sorgusu yeniden çalışıyor."));
 
                 lastQueryError = result.Error;
             }
@@ -211,22 +211,22 @@ namespace Pomona.Services
 
         private async Task<CommandResult> Track(string command, Func<Task<CommandResult>> run)
         {
-            log.Info(Source, "Çalıştırılıyor: " + command);
+            log.Info(Source, L.T("Çalıştırılıyor: ") + command);
 
             try
             {
                 CommandResult result = await run();
 
                 if (result.Success)
-                    log.Info(Source, "Tamamlandı: " + command);
+                    log.Info(Source, L.T("Tamamlandı: ") + command);
                 else
-                    log.Error(Source, $"Başarısız: {command} · {result.Error}");
+                    log.Error(Source, L.F("Başarısız: {0} · {1}", command, result.Error));
 
                 return result;
             }
             catch (OperationCanceledException)
             {
-                log.Warn(Source, "İptal edildi: " + command);
+                log.Warn(Source, L.T("İptal edildi: ") + command);
                 throw;
             }
         }

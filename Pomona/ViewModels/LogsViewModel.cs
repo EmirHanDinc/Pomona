@@ -21,7 +21,7 @@ namespace Pomona.ViewModels
     /// <summary>Uygulama ve sanal makine günlükleri; seviye ve metne göre süzülür.</summary>
     public class LogsViewModel : ViewModelBase
     {
-        private static readonly LogSource Application = new("Uygulama", null);
+        private static readonly LogSource Application = new(L.T("Uygulama"), null);
 
         private readonly AppLog log;
         private readonly Func<IEnumerable<VirtualMachineViewModel>> machines;
@@ -29,7 +29,7 @@ namespace Pomona.ViewModels
 
         private IReadOnlyList<LogSource> sources = new[] { Application };
         private LogSource selectedSource = Application;
-        private string level = "Tümü";
+        private string level = L.T("Tümü");
         private string search = "";
         private IReadOnlyList<LogEntry> entries = Array.Empty<LogEntry>();
         private string summary = "";
@@ -73,7 +73,7 @@ namespace Pomona.ViewModels
         public RelayCommand OpenFolderCommand { get; }
         public RelayCommand ReportCommand { get; }
 
-        public string[] Levels { get; } = { "Tümü", "Bilgi", "Uyarı", "Hata" };
+        public string[] Levels { get; } = { L.T("Tümü"), L.T("Bilgi"), L.T("Uyarı"), L.T("Hata") };
 
         public IReadOnlyList<LogSource> Sources
         {
@@ -148,7 +148,7 @@ namespace Pomona.ViewModels
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    log.Warn(machine.Name, "Günlük klasörü okunamadı: " + ex.Message);
+                    log.Warn(machine.Name, L.T("Günlük klasörü okunamadı: ") + ex.Message);
                 }
             }
 
@@ -174,11 +174,11 @@ namespace Pomona.ViewModels
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 all = Array.Empty<LogEntry>();
-                error = "Günlük okunamadı: " + ex.Message;
+                error = L.T("Günlük okunamadı: ") + ex.Message;
             }
 
             Entries = all
-                .Where(e => Level == "Tümü" || e.LevelText == Level)
+                .Where(e => Level == L.T("Tümü") || e.LevelText == Level)
                 .Where(e => Search.Length == 0 ||
                             e.Message.Contains(Search, StringComparison.CurrentCultureIgnoreCase) ||
                             e.Source.Contains(Search, StringComparison.CurrentCultureIgnoreCase))
@@ -186,8 +186,8 @@ namespace Pomona.ViewModels
                 .ToList();
 
             Summary = error.Length > 0 ? error
-                : Entries.Count == 0 ? "Eşleşen kayıt yok."
-                : $"{Entries.Count} kayıt";
+                : Entries.Count == 0 ? L.T("Eşleşen kayıt yok.")
+                : L.F("{0} kayıt", Entries.Count);
         }
 
         /// <summary>Hata kaydına eklenecek dosyayı kullanıcının seçtiği yere yazar.</summary>
@@ -212,7 +212,7 @@ namespace Pomona.ViewModels
                 catch (Exception ex)
                 {
                     // Donanım okunamasa da günlükler rapora girer.
-                    hardware.Add("Donanım okunamadı: " + ex.Message);
+                    hardware.Add(L.T("Donanım okunamadı: ") + ex.Message);
                 }
 
                 Refresh();
@@ -229,7 +229,7 @@ namespace Pomona.ViewModels
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        logs.Add((source.Title, new[] { new LogEntry(null, LogLevel.Warning, source.Title, "Okunamadı: " + ex.Message) }));
+                        logs.Add((source.Title, new[] { new LogEntry(null, LogLevel.Warning, source.Title, L.T("Okunamadı: ") + ex.Message) }));
                     }
                 }
 
@@ -238,12 +238,12 @@ namespace Pomona.ViewModels
                     Environment.OSVersion.Version.ToString(),
                     hardware, log.Entries, logs, Identity.Current));
 
-                report.Show("Rapor hazır:\n" + target +
-                            "\n\nHiçbir yere gönderilmedi. Paylaşmadan önce dosyaya bir göz atın.");
+                report.Show(L.T("Rapor hazır:\n") + target +
+                            L.T("\n\nHiçbir yere gönderilmedi. Paylaşmadan önce dosyaya bir göz atın."));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                showWarning("Rapor yazılamadı:\n" + ex.Message);
+                showWarning(L.T("Rapor yazılamadı:\n") + ex.Message);
             }
             finally
             {
@@ -262,7 +262,7 @@ namespace Pomona.ViewModels
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
             {
-                showWarning("Klasör açılamadı:\n" + ex.Message);
+                showWarning(L.T("Klasör açılamadı:\n") + ex.Message);
             }
         }
     }

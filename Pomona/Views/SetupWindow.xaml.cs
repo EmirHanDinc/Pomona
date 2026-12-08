@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using Pomona.Services;
+using System.Windows;
 using Pomona.ViewModels;
 
 namespace Pomona.Views
@@ -15,7 +16,7 @@ namespace Pomona.Views
                 if (DataContext is not SetupViewModel { IsRunning: true } viewModel)
                     return;
 
-                MessageBox.Show(this, "Kurulum sürüyor. Bitmesini bekleyin veya iptal edin.",
+                MessageBox.Show(this, L.T("Kurulum sürüyor. Bitmesini bekleyin veya iptal edin."),
                     "Pomona", MessageBoxButton.OK, MessageBoxImage.Warning);
                 e.Cancel = true;
             };

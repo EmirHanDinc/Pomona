@@ -135,7 +135,7 @@ namespace Pomona.Services
             }
             catch (Exception ex) when (IsLaunchError(ex))
             {
-                return new CommandResult(false, "reims-ctl çalıştırılamadı: " + ex.Message);
+                return new CommandResult(false, L.T("reims-ctl çalıştırılamadı: ") + ex.Message);
             }
         }
 
@@ -171,11 +171,11 @@ namespace Pomona.Services
             }
             catch (OperationCanceledException)
             {
-                return Failure("reims-ctl zamanında yanıt vermedi.");
+                return Failure(L.T("reims-ctl zamanında yanıt vermedi."));
             }
             catch (Exception ex) when (IsLaunchError(ex))
             {
-                return Failure("reims-ctl çalıştırılamadı: " + ex.Message);
+                return Failure(L.T("reims-ctl çalıştırılamadı: ") + ex.Message);
             }
         }
 
@@ -193,7 +193,7 @@ namespace Pomona.Services
             }
             catch (Exception ex) when (IsLaunchError(ex))
             {
-                return new CommandResult(false, "reims-ctl çalıştırılamadı: " + ex.Message);
+                return new CommandResult(false, L.T("reims-ctl çalıştırılamadı: ") + ex.Message);
             }
         }
 
@@ -207,7 +207,7 @@ namespace Pomona.Services
             bool killTree = false) => Task.Run(async () =>
         {
             if (!File.Exists(executable))
-                throw new FileNotFoundException("reims-ctl bulunamadı: " + executable);
+                throw new FileNotFoundException(L.T("reims-ctl bulunamadı: ") + executable);
 
             var startInfo = new ProcessStartInfo(executable)
             {
@@ -226,7 +226,7 @@ namespace Pomona.Services
             cancellation.ThrowIfCancellationRequested();
 
             using var process = Process.Start(startInfo)
-                ?? throw new InvalidOperationException("Süreç başlatılamadı.");
+                ?? throw new InvalidOperationException(L.T("Süreç başlatılamadı."));
 
             // Beklenmedik bir soru sorulursa süreç takılmasın.
             if (progress != null)
@@ -318,7 +318,7 @@ namespace Pomona.Services
             if (message.Length > 1500)
                 message = "…" + message[^1500..];
 
-            return $"reims-ctl hata verdi (kod {output.ExitCode}): {message}";
+            return L.F("reims-ctl hata verdi (kod {0}): {1}", output.ExitCode, message);
         }
 
         private static bool IsLaunchError(Exception ex) =>
@@ -364,7 +364,7 @@ namespace Pomona.Services
                     or KeyNotFoundException or FormatException
                     or ArgumentException or NotSupportedException)
             {
-                return Failure("reims-ctl çıktısı anlaşılamadı: " + ex.Message);
+                return Failure(L.T("reims-ctl çıktısı anlaşılamadı: ") + ex.Message);
             }
 
             return new StatusQueryResult(states, null);

@@ -53,7 +53,7 @@ namespace Pomona.ViewModels
                 return;
 
             IsChecking = true;
-            Status = "Bilgisayar denetleniyor…";
+            Status = L.T("Bilgisayar denetleniyor…");
 
             try
             {
@@ -62,8 +62,8 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex)
             {
-                log.Warn("Uyumluluk", "Denetim yapılamadı: " + ex.Message);
-                Status = "Denetim yapılamadı: " + ex.Message;
+                log.Warn(L.T("Uyumluluk"), L.T("Denetim yapılamadı: ") + ex.Message);
+                Status = L.T("Denetim yapılamadı: ") + ex.Message;
             }
             finally
             {

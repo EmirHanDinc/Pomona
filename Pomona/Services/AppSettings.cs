@@ -17,6 +17,8 @@ namespace Pomona.Services
         /// <summary>Kullanıcı uyumluluk sonucunu görüp kuruluma devam etti.</summary>
         public bool CompatibilityAccepted { get; init; }
         public bool CheckForUpdates { get; init; } = true;
+        /// <summary>"tr", "en" veya boş (Windows dili).</summary>
+        public string Language { get; init; } = "";
     }
 
     /// <summary>settings.json. Dosya yolu yoksa ayarlar yalnızca bellekte tutulur.</summary>
@@ -42,7 +44,7 @@ namespace Pomona.Services
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
-                LoadError = "Ayar dosyası okunamadı, varsayılanlar kullanılıyor: " + ex.Message;
+                LoadError = L.T("Ayar dosyası okunamadı, varsayılanlar kullanılıyor: ") + ex.Message;
             }
 
             return this;

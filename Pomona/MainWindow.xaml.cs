@@ -49,7 +49,7 @@ namespace Pomona
                 locations,
                 new VmScanner(),
                 reims,
-                () => PickFolder("Sanal makinelerin bulunduğu klasörü seç"),
+                () => PickFolder(L.T("Sanal makinelerin bulunduğu klasörü seç")),
                 ShowWarning,
                 Confirm,
                 new CreateOptions(
@@ -64,7 +64,7 @@ namespace Pomona
                     components.ReimsCtl, components.QemuSystem,
                     new ComponentUpdateViewModel(
                         new RuntimeInstaller(http, ComponentLocator.CreateDefault().RuntimeRoot),
-                        components.Source, components.Source == "Pomona paketi",
+                        components.Source, components.Source == L.T("Pomona paketi"),
                         () => viewModel!.Machines.Any(m => m.CanStop),
                         Confirm, log)),
                 log,
@@ -74,7 +74,8 @@ namespace Pomona
                     PickReportFile,
                     () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
                     ShowInformation),
-                updates);
+                updates,
+                new MacVersions(AppPaths.MacVersionsFile));
 
             viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
 
@@ -104,7 +105,7 @@ namespace Pomona
                 // Kopyalama veya disk işlemi yarıda kesilmesin.
                 if (viewModel.Manage.IsRunning)
                 {
-                    ShowWarning("Bir yönetim işlemi sürüyor. Bitmesini bekleyin veya iptal edin.");
+                    ShowWarning(L.T("Bir yönetim işlemi sürüyor. Bitmesini bekleyin veya iptal edin."));
                     e.Cancel = true;
                     return;
                 }
@@ -112,8 +113,7 @@ namespace Pomona
                 if (!viewModel.Create.IsRunning)
                     return;
 
-                if (Confirm("Makine oluşturma sürüyor. Kapatırsanız iptal edilir ve yarım " +
-                            "dosyalar kalabilir. Yine de kapatılsın mı?"))
+                if (Confirm(L.T("Makine oluşturma sürüyor. Kapatırsanız iptal edilir ve yarım dosyalar kalabilir. Yine de kapatılsın mı?")))
                 {
                     viewModel.Create.Cancel();
                 }
@@ -145,7 +145,7 @@ namespace Pomona
         {
             var dialog = new OpenFileDialog
             {
-                Title = fileName + " dosyasını seç",
+                Title = L.F("{0} dosyasını seç", fileName),
                 Filter = $"{fileName}|{fileName}"
             };
 
@@ -160,7 +160,7 @@ namespace Pomona
             }
             catch (System.ComponentModel.Win32Exception exception)
             {
-                ShowWarning("Tarayıcı açılamadı:\n" + exception.Message + "\n\n" + page);
+                ShowWarning(L.T("Tarayıcı açılamadı:\n") + exception.Message + "\n\n" + page);
             }
         }
 
@@ -168,9 +168,9 @@ namespace Pomona
         {
             var dialog = new SaveFileDialog
             {
-                Title = "Hata raporunu kaydet",
+                Title = L.T("Hata raporunu kaydet"),
                 FileName = fileName,
-                Filter = "Metin dosyası (*.txt)|*.txt"
+                Filter = L.T("Metin dosyası (*.txt)|*.txt")
             };
 
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
@@ -196,8 +196,8 @@ namespace Pomona
         {
             var dialog = new OpenFileDialog
             {
-                Title = "macOS installer dosyasını seç",
-                Filter = "Installer imajı (*.img;*.dmg)|*.img;*.dmg"
+                Title = L.T("macOS installer dosyasını seç"),
+                Filter = L.T("Installer imajı (*.img;*.dmg)|*.img;*.dmg")
             };
 
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;

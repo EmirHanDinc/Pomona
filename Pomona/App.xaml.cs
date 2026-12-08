@@ -24,10 +24,10 @@ namespace Pomona
             // Beklenmeyen hatalar günlükte kalır ve gösterilir; açılıştakiler de.
             DispatcherUnhandledException += (_, args) =>
             {
-                log.Error("Uygulama", args.Exception.ToString());
+                log.Error(L.T("Uygulama"), args.Exception.ToString());
                 MessageBox.Show(
-                    "Beklenmeyen bir hata oluştu:\n\n" + args.Exception.Message +
-                    "\n\nAyrıntılar günlükte:\n" + AppPaths.LogFile,
+                    L.T("Beklenmeyen bir hata oluştu:\n\n") + args.Exception.Message +
+                    L.T("\n\nAyrıntılar günlükte:\n") + AppPaths.LogFile,
                     "Pomona", MessageBoxButton.OK, MessageBoxImage.Error);
 
                 // Açık pencere yoksa devam edilemez.
@@ -35,15 +35,16 @@ namespace Pomona
             };
 
             AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-                log.Error("Uygulama", args.ExceptionObject.ToString() ?? "Bilinmeyen hata");
+                log.Error(L.T("Uygulama"), args.ExceptionObject.ToString() ?? L.T("Bilinmeyen hata"));
             SettingsStore settings = new SettingsStore(AppPaths.SettingsFile).Load();
+            L.Use(settings.Current.Language);
 
-            log.Info("Uygulama",
-                $"Pomona {typeof(App).Assembly.GetName().Version?.ToString(3)} açıldı " +
-                $"(Windows {Environment.OSVersion.Version}).");
+
+            log.Info(L.T("Uygulama"),
+                L.F("Pomona {0} açıldı (Windows {1}).", typeof(App).Assembly.GetName().Version?.ToString(3), Environment.OSVersion.Version));
 
             if (settings.LoadError != null)
-                log.Warn("Ayarlar", settings.LoadError);
+                log.Warn(L.T("Ayarlar"), settings.LoadError);
 
             if (settings.Current.LightTheme)
                 Theme.ApplyLight(Resources);
@@ -54,7 +55,7 @@ namespace Pomona
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
-                log.Warn("Ayarlar", "Açılışta başlatma kaydı yenilenemedi: " + ex.Message);
+                log.Warn(L.T("Ayarlar"), L.T("Açılışta başlatma kaydı yenilenemedi: ") + ex.Message);
             }
 
             ComponentLocator locator = ComponentLocator.CreateDefault();
@@ -83,7 +84,7 @@ namespace Pomona
 
                     // Başka bilgisayarlardaki sorunları incelemek için günlüğe yazılır.
                     foreach (HostFinding finding in HostAdvisor.Assess(specs).Findings)
-                        log.Info("Uyumluluk", $"{finding.Title}: {finding.Verdict} · {finding.Value}");
+                        log.Info(L.T("Uyumluluk"), $"{finding.Title}: {finding.Verdict} · {finding.Value}");
 
                     return specs;
                 },
@@ -96,7 +97,7 @@ namespace Pomona
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
                         // Kaydedilemezse denetim sonraki açılışta yeniden gösterilir.
-                        log.Warn("Ayarlar", "Uyumluluk onayı kaydedilemedi: " + ex.Message);
+                        log.Warn(L.T("Ayarlar"), L.T("Uyumluluk onayı kaydedilemedi: ") + ex.Message);
                     }
                 },
                 HostChecks.EnableHypervisorPlatformAsync));
@@ -105,7 +106,7 @@ namespace Pomona
             viewModel.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName == nameof(SetupViewModel.IsRunning) && !viewModel.IsRunning)
-                    log.Info("Kurulum", viewModel.Status);
+                    log.Info(L.T("Kurulum"), viewModel.Status);
             };
 
             viewModel.Completed += (_, _) =>

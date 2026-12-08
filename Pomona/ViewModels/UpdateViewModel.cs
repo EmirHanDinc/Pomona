@@ -20,7 +20,7 @@ namespace Pomona.ViewModels
 
         public bool IsAvailable => update != null;
 
-        public string Text => update == null ? "" : $"Yeni sürüm: {update.Version}";
+        public string Text => update == null ? "" : L.F("Yeni sürüm: {0}", update.Version);
 
         public async Task CheckAsync()
         {

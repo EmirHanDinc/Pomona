@@ -3,7 +3,7 @@
 ; indirilen bileşenlere ve sanal makinelere dokunmaz.
 
 #ifndef AppVersion
-  #define AppVersion "0.3.0"
+  #define AppVersion "0.4.0"
 #endif
 
 [Setup]
@@ -28,6 +28,7 @@ UninstallDisplayIcon={app}\Pomona.exe
 SetupIconFile=..\Pomona\pomona.ico
 
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "tr"; MessagesFile: "compiler:Languages\Turkish.isl"
 
 [Tasks]

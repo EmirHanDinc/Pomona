@@ -29,6 +29,12 @@ namespace Pomona.Models
         /// <summary>vm.toml'daki tüm değerler; anahtar "bölüm.ad" biçimindedir.</summary>
         public Dictionary<string, string> Settings { get; } = new();
 
+        /// <summary>Takılı kurulum imajının yolu; yoksa boş.</summary>
+        public string Installer => Settings.GetValueOrDefault("q35.installer", "");
+
+        /// <summary>Biliniyorsa "macOS Tahoe" gibi.</summary>
+        public string? MacVersion { get; set; }
+
         public string MemoryDisplay =>
             MemoryMiB > 0 ? $"{MemoryMiB / 1024.0:0.#} GB" : "—";
 

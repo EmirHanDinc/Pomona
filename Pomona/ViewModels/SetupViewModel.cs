@@ -12,7 +12,9 @@ namespace Pomona.ViewModels
 {
     public record ComponentRow(string Name, string Detail, bool Ok, bool Required)
     {
-        public string State => Ok ? "Hazır" : Required ? "Eksik" : "Uyarı";
+        public bool IsMissing => !Ok && Required;
+        public bool IsWarning => !Ok && !Required;
+        public string State => Ok ? L.T("Hazır") : Required ? L.T("Eksik") : L.T("Uyarı");
     }
 
     public record SetupOptions(
@@ -84,8 +86,8 @@ namespace Pomona.ViewModels
         public bool IsComponentStep => !IsCompatibilityStep;
 
         public string Subtitle => IsCompatibilityStep
-            ? "1/2 · Önce bilgisayarınız denetlenir. Bu adımda hiçbir şey indirilmez."
-            : "2/2 · Gerekli bileşenler denetlenir.";
+            ? L.T("1/2 · Önce bilgisayarınız denetlenir. Bu adımda hiçbir şey indirilmez.")
+            : L.T("2/2 · Gerekli bileşenler denetlenir.");
 
         public HostReport? Report
         {
@@ -96,23 +98,23 @@ namespace Pomona.ViewModels
         public async Task CheckCompatibilityAsync()
         {
             isChecking = true;
-            Status = "Bilgisayar denetleniyor…";
+            Status = L.T("Bilgisayar denetleniyor…");
 
             try
             {
                 Report = HostAdvisor.Assess(await options.Probe!());
 
                 Status = !Report.CanInstall
-                    ? "Bu bilgisayar gereken koşulları karşılamıyor, kurulum yapılmayacak."
+                    ? L.T("Bu bilgisayar gereken koşulları karşılamıyor, kurulum yapılmayacak.")
                     : Report.Verdict == Verdict.Good
-                        ? "Her şey uygun."
-                        : "Kuruluma devam edebilirsiniz; işaretli maddelere dikkat edin.";
+                        ? L.T("Her şey uygun.")
+                        : L.T("Kuruluma devam edebilirsiniz; işaretli maddelere dikkat edin.");
             }
             catch (Exception exception)
             {
                 // Denetim yapılamaması kurulumu engellemez.
                 Report = null;
-                Status = "Denetim yapılamadı: " + exception.Message;
+                Status = L.T("Denetim yapılamadı: ") + exception.Message;
             }
             finally
             {
@@ -196,12 +198,12 @@ namespace Pomona.ViewModels
                 new ComponentRow(
                     "Windows Hypervisor Platform",
                     HypervisorReady
-                        ? "Açık"
-                        : "Kapalı. Açtıktan sonra Windows'u yeniden başlatın; yine kapalıysa BIOS'ta sanallaştırmayı açın.",
+                        ? L.T("Açık")
+                        : L.T("Kapalı. Açtıktan sonra Windows'u yeniden başlatın; yine kapalıysa BIOS'ta sanallaştırmayı açın."),
                     HypervisorReady, true),
                 new ComponentRow(
-                    "Vulkan ekran sürücüsü",
-                    vulkan ? "Bulundu" : "Bulunamadı. Ekran kartı sürücünüzü güncelleyin.",
+                    L.T("Vulkan ekran sürücüsü"),
+                    vulkan ? L.T("Bulundu") : L.T("Bulunamadı. Ekran kartı sürücünüzü güncelleyin."),
                     vulkan, false)
             };
 
@@ -209,7 +211,7 @@ namespace Pomona.ViewModels
         }
 
         private static ComponentRow Row(string name, bool ok, string source, string path) =>
-            new(name, ok ? $"{source}: {path}" : "Kurulu değil", ok, true);
+            new(name, ok ? $"{source}: {path}" : L.T("Kurulu değil"), ok, true);
 
         /// <summary>Eksik olan her şeyi tek onayla kurar: Windows özelliği ve bileşen paketi.</summary>
         public async Task InstallAsync()
@@ -231,23 +233,21 @@ namespace Pomona.ViewModels
 
                 if (hypervisor)
                 {
-                    steps.Add("• Windows Hypervisor Platform açılacak (yönetici izni istenir, " +
-                              "sonrasında bilgisayarı yeniden başlatmanız gerekir)");
+                    steps.Add(L.T("• Windows Hypervisor Platform açılacak (yönetici izni istenir, sonrasında bilgisayarı yeniden başlatmanız gerekir)"));
                 }
 
                 if (software)
                 {
                     package = options.Installer.Package;
 
-                    steps.Add($"• {RuntimeInstaller.ProjectPage} projesinden {package.FileName} " +
-                              $"({package.Size >> 20} MB) indirilip kurulacak (reims-ctl, reims-util, QEMU)");
+                    steps.Add(L.F("• {0} projesinden {1} ({2} MB) indirilip kurulacak (reims-ctl, reims-util, QEMU)", RuntimeInstaller.ProjectPage, package.FileName, package.Size >> 20));
                 }
 
                 if (!options.Confirm(
-                        "Bilgisayarı hazırlamak için şunlar yapılacak:\n\n" +
-                        string.Join("\n\n", steps) + "\n\nDevam edilsin mi?"))
+                        L.T("Bilgisayarı hazırlamak için şunlar yapılacak:\n\n") +
+                        string.Join("\n\n", steps) + L.T("\n\nDevam edilsin mi?")))
                 {
-                    results.Add("Kurulum yapılmadı.");
+                    results.Add(L.T("Kurulum yapılmadı."));
                     return;
                 }
 
@@ -261,18 +261,18 @@ namespace Pomona.ViewModels
                         package, new Progress<string>(text => { if (IsRunning) Status = text; }),
                         cancellation.Token);
 
-                    results.Add($"Bileşenler kuruldu ({package.Version}).");
+                    results.Add(L.F("Bileşenler kuruldu ({0}).", package.Version));
                 }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                results.Add("Kurulum iptal edildi.");
+                results.Add(L.T("Kurulum iptal edildi."));
             }
             catch (Exception exception) when (
                 exception is HttpRequestException or IOException or InvalidDataException or
                     UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
             {
-                results.Add($"Kurulum başarısız: {exception.Message}");
+                results.Add(L.F("Kurulum başarısız: {0}", exception.Message));
             }
             finally
             {
@@ -289,20 +289,20 @@ namespace Pomona.ViewModels
         {
             try
             {
-                Status = "Windows özelliği açılıyor…";
+                Status = L.T("Windows özelliği açılıyor…");
                 int code = await options.EnableHypervisor!();
 
                 // 3010 = başarılı, yeniden başlatma gerekli.
                 if (code is not (0 or 3010))
-                    return $"Windows özelliği açılamadı (dism çıkış kodu {code}).";
+                    return L.F("Windows özelliği açılamadı (dism çıkış kodu {0}).", code);
 
                 restartNeeded = true;
-                return "Windows özelliği açıldı: bilgisayarı yeniden başlatın.";
+                return L.T("Windows özelliği açıldı: bilgisayarı yeniden başlatın.");
             }
             catch (Win32Exception exception)
             {
                 // Kullanıcı yönetici iznini reddetti.
-                return $"Windows özelliği açılamadı: {exception.Message}";
+                return L.F("Windows özelliği açılamadı: {0}", exception.Message);
             }
         }
     }

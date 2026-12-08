@@ -43,7 +43,7 @@ namespace Pomona.ViewModels
 
         public IReadOnlyList<DetailSection>? Sections => details?.Sections;
         public string ConfigText => details?.ConfigText ?? "";
-        public string LogTitle => details?.LogTitle ?? "GÜNLÜK";
+        public string LogTitle => details?.LogTitle ?? L.T("GÜNLÜK");
         public string LogText => details?.LogText ?? "";
 
         public string CpuUsage
@@ -107,11 +107,11 @@ namespace Pomona.ViewModels
             MemoryUsage = $"{current.WorkingSetBytes / (double)(1L << 30):0.0} GB";
 
             TimeSpan up = DateTime.Now - current.StartTime;
-            Uptime = $"{(int)up.TotalHours} sa {up.Minutes} dk";
+            Uptime = L.F("{0} sa {1} dk", (int)up.TotalHours, up.Minutes);
 
             if (previous == null)
             {
-                CpuUsage = "Ölçülüyor…";
+                CpuUsage = L.T("Ölçülüyor…");
             }
             else
             {
@@ -158,7 +158,7 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex)
             {
-                showWarning($"{model.Name}: ayrıntılar okunamadı.\n{ex.Message}");
+                showWarning(L.F("{0}: ayrıntılar okunamadı.\n{1}", model.Name, ex.Message));
             }
         }
 
@@ -177,7 +177,7 @@ namespace Pomona.ViewModels
             // Yalnızca klasör açılır; dosya yolu asla çalıştırılmaz.
             if (path == null || !Directory.Exists(path))
             {
-                showWarning("Klasör bulunamadı.");
+                showWarning(L.T("Klasör bulunamadı."));
                 return;
             }
 
@@ -191,7 +191,7 @@ namespace Pomona.ViewModels
             }
             catch (Win32Exception ex)
             {
-                showWarning("Klasör açılamadı:\n" + ex.Message);
+                showWarning(L.T("Klasör açılamadı:\n") + ex.Message);
             }
         }
     }

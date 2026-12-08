@@ -1,5 +1,14 @@
 # Sürüm notları
 
+## 0.4.0
+
+- **İngilizce arayüz:** program ve kurulum dosyası artık Türkçe ve İngilizce. Windows dili Türkçe değilse İngilizce açılır; **Ayarlar → Dil · Language** ile değiştirilir
+- Makine ekranında adım adım **macOS kurulum rehberi** ve kurulum bitince installer'ı çıkarma düğmesi
+- Makine kartında macOS sürümü ve installer takılıysa uyarısı
+- Makine oluştururken yüzdeli ilerleme çubuğu
+
+*English: the app and installer are now available in English; macOS install guide, macOS version on machine cards and a progress bar while creating.*
+
 ## 0.3.0
 
 - Yeni sürüm çıkınca kenar çubuğunda bildirim; indirme sayfası tarayıcıda açılır (Ayarlar'dan kapatılabilir)

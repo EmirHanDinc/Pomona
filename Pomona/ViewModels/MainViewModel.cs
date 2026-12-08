@@ -38,6 +38,7 @@ namespace Pomona.ViewModels
         private readonly Func<string, bool> confirm;
         private readonly Func<HostInfo> readHost;
         private readonly AppLog log;
+        private readonly MacVersions versions;
         private readonly Func<int, Task<string?>>? checkWindow;
         private string lastScanSummary = "";
 
@@ -52,13 +53,13 @@ namespace Pomona.ViewModels
 
         private Page currentPage = Page.Overview;
         private VirtualMachineViewModel? selectedMachine;
-        private string scanStatus = "Henüz tarama yapılmadı.";
+        private string scanStatus = L.T("Henüz tarama yapılmadı.");
         private string? scanErrors;
         private int totalCount;
         private string totalMemory = "0 GB";
         private string runningCount = "—";
         private string stoppedCount = "—";
-        private string infrastructureStatus = "Altyapı durumu henüz doğrulanmadı";
+        private string infrastructureStatus = L.T("Altyapı durumu henüz doğrulanmadı");
         private bool infrastructureOk;
 
         public MainViewModel(
@@ -75,7 +76,8 @@ namespace Pomona.ViewModels
             Func<Task<HostSpecs>>? probeHost = null,
             Func<int, Task<string?>>? checkWindow = null,
             ReportOptions? report = null,
-            UpdateViewModel? updates = null)
+            UpdateViewModel? updates = null,
+            MacVersions? versions = null)
         {
             this.log = log ??= new AppLog();
             this.checkWindow = checkWindow;
@@ -85,7 +87,7 @@ namespace Pomona.ViewModels
             Action<string> show = showWarning;
             showWarning = message =>
             {
-                log.Warn("Uyarı", message);
+                log.Warn(L.T("Uyarı"), message);
                 show(message);
             };
 
@@ -130,6 +132,15 @@ namespace Pomona.ViewModels
 
             Logs = new LogsViewModel(log, () => Machines, showWarning, report);
             Updates = updates ?? new UpdateViewModel();
+            this.versions = versions ??= new MacVersions();
+
+            Create.Created = (folder, version) =>
+            {
+                this.versions.Forget(folder);
+
+                if (version != null)
+                    this.versions.Remember(folder, version);
+            };
 
             Host = new SystemViewModel(
                 probeHost ?? (() => HostProbe.ReadAsync(create.VmDirectory, null)),
@@ -288,13 +299,13 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex)
             {
-                showWarning("Kayıtlı konumlar yüklenemedi:\n" + ex.Message);
+                showWarning(L.T("Kayıtlı konumlar yüklenemedi:\n") + ex.Message);
             }
 
             if (scan)
                 await ScanAsync();
             else
-                ScanStatus = "Otomatik tarama kapalı. Makineleri görmek için Tara'ya basın.";
+                ScanStatus = L.T("Otomatik tarama kapalı. Makineleri görmek için Tara'ya basın.");
         }
 
         public async Task ScanAsync()
@@ -313,7 +324,7 @@ namespace Pomona.ViewModels
                 do
                 {
                     rescanRequested = false;
-                    ScanStatus = "Taranıyor…";
+                    ScanStatus = L.T("Taranıyor…");
 
                     string[] snapshot = locations.Locations.ToArray();
                     ScanResult result = await Task.Run(() => scanner.Scan(snapshot));
@@ -326,8 +337,8 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex)
             {
-                ScanStatus = "Tarama başarısız oldu.";
-                showWarning("Tarama sırasında hata oluştu:\n" + ex.Message);
+                ScanStatus = L.T("Tarama başarısız oldu.");
+                showWarning(L.T("Tarama sırasında hata oluştu:\n") + ex.Message);
             }
             finally
             {
@@ -367,7 +378,10 @@ namespace Pomona.ViewModels
             Machines.Clear();
 
             foreach (VirtualMachine vm in result.Machines)
+            {
+                vm.MacVersion = versions.For(vm.FolderPath, vm.Installer);
                 Machines.Add(new VirtualMachineViewModel(vm));
+            }
 
             ApplyStates();
 
@@ -384,8 +398,8 @@ namespace Pomona.ViewModels
             TotalMemory = $"{Machines.Sum(m => (long)m.Model.MemoryMiB) / 1024.0:0.#} GB";
 
             ScanStatus = result.Errors.Count == 0
-                ? $"{Machines.Count} sanal makine bulundu"
-                : $"{Machines.Count} sanal makine bulundu · {result.Errors.Count} okuma sorunu (ayrıntı için üzerine gelin)";
+                ? L.F("{0} sanal makine bulundu", Machines.Count)
+                : L.F("{0} sanal makine bulundu · {1} okuma sorunu (ayrıntı için üzerine gelin)", Machines.Count, result.Errors.Count);
 
             ScanErrors = result.Errors.Count == 0
                 ? null
@@ -397,10 +411,10 @@ namespace Pomona.ViewModels
             if (summary != lastScanSummary)
             {
                 lastScanSummary = summary;
-                log.Info("Tarama", ScanStatus);
+                log.Info(L.T("Tarama"), ScanStatus);
 
                 foreach (string error in result.Errors)
-                    log.Warn("Tarama", error);
+                    log.Warn(L.T("Tarama"), error);
             }
         }
 
@@ -435,7 +449,7 @@ namespace Pomona.ViewModels
             {
                 InfrastructureOk = ok;
                 InfrastructureStatus = ok
-                    ? "reims-ctl bağlantısı çalışıyor"
+                    ? L.T("reims-ctl bağlantısı çalışıyor")
                     : lastStatus.Error!;
             }
         }
@@ -471,12 +485,12 @@ namespace Pomona.ViewModels
                 if (status == null || (mustBeStopped && status.State != VmState.Stopped))
                 {
                     showWarning(
-                        $"{machine.Name}: işlem yapılmadı. Makinenin durduğu doğrulanamadı.");
+                        L.F("{0}: işlem yapılmadı. Makinenin durduğu doğrulanamadı.", machine.Name));
                     return false;
                 }
 
                 bool done = await action(status.Name);
-                log.Info(machine.Name, done ? text + " tamamlandı." : text + " yapılmadı.");
+                log.Info(machine.Name, done ? text + L.T(" tamamlandı.") : text + L.T(" yapılmadı."));
                 return done;
             }
             finally
@@ -502,7 +516,7 @@ namespace Pomona.ViewModels
                     }
                     catch (Exception ex)
                     {
-                        showWarning($"{machine.Name}: işlem başarısız oldu.\n{ex.Message}");
+                        showWarning(L.F("{0}: işlem başarısız oldu.\n{1}", machine.Name, ex.Message));
                     }
                 },
                 p => p is VirtualMachineViewModel machine && allowed(machine));
@@ -513,14 +527,12 @@ namespace Pomona.ViewModels
             double needed = machine.Model.MemoryMiB / 1024.0;
 
             if (free > 0 && needed > free && !confirm(
-                $"\"{machine.Name}\" {needed:0.#} GB bellek istiyor, şu an boş olan {free:0.#} GB.\n\n" +
-                "Başlatma başarısız olabilir veya bilgisayar ve çalışan diğer makineler " +
-                "yavaşlayabilir. Yine de başlatılsın mı?"))
+                L.F("\"{0}\" {1:0.#} GB bellek istiyor, şu an boş olan {2:0.#} GB.\n\nBaşlatma başarısız olabilir veya bilgisayar ve çalışan diğer makineler yavaşlayabilir. Yine de başlatılsın mı?", machine.Name, needed, free)))
             {
                 return;
             }
 
-            var operation = new VmOperation("Başlatılıyor…");
+            var operation = new VmOperation(L.T("Başlatılıyor…"));
             Begin(machine.FolderPath, operation);
 
             try
@@ -536,14 +548,12 @@ namespace Pomona.ViewModels
         private async Task ShutdownAsync(VirtualMachineViewModel machine)
         {
             if (!confirm(
-                $"\"{machine.Name}\" makinesine kapatma isteği gönderilsin mi?\n\n" +
-                "Güç kesilmez; misafir sistem kapanana kadar beklenir. " +
-                "Misafir ekranında onay vermeniz gerekebilir."))
+                L.F("\"{0}\" makinesine kapatma isteği gönderilsin mi?\n\nGüç kesilmez; misafir sistem kapanana kadar beklenir. Misafir ekranında onay vermeniz gerekebilir.", machine.Name)))
             {
                 return;
             }
 
-            var operation = new VmOperation("Kapatma isteği gönderiliyor…");
+            var operation = new VmOperation(L.T("Kapatma isteği gönderiliyor…"));
             Begin(machine.FolderPath, operation);
 
             try
@@ -559,20 +569,19 @@ namespace Pomona.ViewModels
         private async Task RestartAsync(VirtualMachineViewModel machine)
         {
             if (!confirm(
-                $"\"{machine.Name}\" yeniden başlatılsın mı?\n\n" +
-                "Önce misafir sistemin kapanması beklenir, sonra makine tekrar açılır."))
+                L.F("\"{0}\" yeniden başlatılsın mı?\n\nÖnce misafir sistemin kapanması beklenir, sonra makine tekrar açılır.", machine.Name)))
             {
                 return;
             }
 
-            var operation = new VmOperation("Yeniden başlatma: kapatılıyor…");
+            var operation = new VmOperation(L.T("Yeniden başlatma: kapatılıyor…"));
             Begin(machine.FolderPath, operation);
 
             try
             {
                 if (await ShutdownCoreAsync(machine.FolderPath, machine.Name, operation))
                 {
-                    operation.Text = "Yeniden başlatma: açılıyor…";
+                    operation.Text = L.T("Yeniden başlatma: açılıyor…");
                     Begin(machine.FolderPath, operation);
                     await StartCoreAsync(machine.FolderPath, machine.Name, operation);
                 }
@@ -586,10 +595,7 @@ namespace Pomona.ViewModels
         private async Task ForceStopAsync(VirtualMachineViewModel machine)
         {
             if (!confirm(
-                $"\"{machine.Name}\" makinesinin GÜCÜ KESİLSİN mi?\n\n" +
-                "Bu, fişi çekmek gibidir: kaydedilmemiş veriler kaybolur ve " +
-                "misafir diskteki dosya sistemi bozulabilir. Kurulum sürüyorsa " +
-                "yarıda kalır."))
+                L.F("\"{0}\" makinesinin GÜCÜ KESİLSİN mi?\n\nBu, fişi çekmek gibidir: kaydedilmemiş veriler kaybolur ve misafir diskteki dosya sistemi bozulabilir. Kurulum sürüyorsa yarıda kalır.", machine.Name)))
             {
                 return;
             }
@@ -601,7 +607,7 @@ namespace Pomona.ViewModels
             if (waiting is { IsWaitingForShutdown: false })
                 return;
 
-            var operation = new VmOperation("Güç kesiliyor…");
+            var operation = new VmOperation(L.T("Güç kesiliyor…"));
             Begin(path, operation);
             waiting?.Cancellation.Cancel();
 
@@ -616,7 +622,7 @@ namespace Pomona.ViewModels
                     VmAction.ForceStop, status.Name, CancellationToken.None);
 
                 if (!result.Success)
-                    showWarning($"{machine.Name} kapatılamadı.\n\n{result.Error}");
+                    showWarning(L.F("{0} kapatılamadı.\n\n{1}", machine.Name, result.Error));
 
                 await FreshStatusAsync();
             }
@@ -640,13 +646,12 @@ namespace Pomona.ViewModels
 
             if (!result.Success)
             {
-                showWarning($"{name} başlatılamadı.\n\n{result.Error}");
+                showWarning(L.F("{0} başlatılamadı.\n\n{1}", name, result.Error));
             }
             else if (CurrentState(path)?.State != VmState.Running)
             {
                 showWarning(
-                    $"{name}: başlatma komutu tamamlandı ama makine çalışıyor görünmüyor.\n\n" +
-                    $"Ayrıntı için: reims-ctl logs {status.Name}");
+                    L.F("{0}: başlatma komutu tamamlandı ama makine çalışıyor görünmüyor.\n\nAyrıntı için: reims-ctl logs {1}", name, status.Name));
             }
             else if (checkWindow != null && CurrentState(path)?.Pid is int pid)
             {
@@ -675,7 +680,7 @@ namespace Pomona.ViewModels
                 return false;
 
             operation.IsWaitingForShutdown = true;
-            operation.Text = "Misafirin kapanması bekleniyor…";
+            operation.Text = L.T("Misafirin kapanması bekleniyor…");
             Begin(path, operation);
 
             CommandResult result;
@@ -701,7 +706,7 @@ namespace Pomona.ViewModels
 
             if (!result.Success)
             {
-                showWarning($"{name} kapatılamadı.\n\n{result.Error}");
+                showWarning(L.F("{0} kapatılamadı.\n\n{1}", name, result.Error));
                 return false;
             }
 
@@ -720,8 +725,7 @@ namespace Pomona.ViewModels
                 return status;
 
             showWarning(
-                $"{name}: işlem yapılmadı. Makine beklenen durumda değil veya " +
-                "durumu doğrulanamadı." +
+                L.F("{0}: işlem yapılmadı. Makine beklenen durumda değil veya durumu doğrulanamadı.", name) +
                 (lastStatus?.Error is string error ? "\n\n" + error : ""));
 
             return null;
@@ -773,7 +777,7 @@ namespace Pomona.ViewModels
             }
             catch (Exception ex)
             {
-                showWarning("Konumlar kaydedilemedi:\n" + ex.Message);
+                showWarning(L.T("Konumlar kaydedilemedi:\n") + ex.Message);
             }
 
             _ = ScanAsync();

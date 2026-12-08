@@ -152,11 +152,11 @@ namespace Pomona.Services
                 using RegistryKey? key = Registry.LocalMachine.OpenSubKey(
                     @"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
 
-                return (key?.GetValue("ProcessorNameString") as string)?.Trim() ?? "Bilinmiyor";
+                return (key?.GetValue("ProcessorNameString") as string)?.Trim() ?? L.T("Bilinmiyor");
             }
             catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
             {
-                return "Bilinmiyor";
+                return L.T("Bilinmiyor");
             }
         }
     }
@@ -207,18 +207,18 @@ namespace Pomona.Services
             };
 
             findings.AddRange(specs.DoctorProblems.Select(problem => new HostFinding(
-                Verdict.Warning, "reims-ctl denetimi", problem, "reims-ctl doctor bu sorunu bildirdi.")));
+                Verdict.Warning, L.T("reims-ctl denetimi"), problem, L.T("reims-ctl doctor bu sorunu bildirdi."))));
 
             Verdict verdict = findings.Max(f => f.Verdict);
 
             (string headline, string summary) = verdict switch
             {
-                Verdict.Good => ("Bu bilgisayar uygun",
-                    "Sanal makineler için gereken her şey hazır."),
-                Verdict.Warning => ("Çalışır, dikkat edilecek noktalar var",
-                    "Aşağıda sarı işaretli maddeler performansı veya uyumluluğu etkileyebilir."),
-                _ => ("Bu haliyle çalışmaz",
-                    "Aşağıda kırmızı işaretli maddeler çözülmeden macOS makinesi çalıştırılamaz.")
+                Verdict.Good => (L.T("Bu bilgisayar uygun"),
+                    L.T("Sanal makineler için gereken her şey hazır.")),
+                Verdict.Warning => (L.T("Çalışır, dikkat edilecek noktalar var"),
+                    L.T("Aşağıda sarı işaretli maddeler performansı veya uyumluluğu etkileyebilir.")),
+                _ => (L.T("Bu haliyle çalışmaz"),
+                    L.T("Aşağıda kırmızı işaretli maddeler çözülmeden macOS makinesi çalıştırılamaz."))
             };
 
             return new HostReport(verdict, headline, summary, findings, suggestion,
@@ -227,96 +227,94 @@ namespace Pomona.Services
 
         private static HostFinding Windows(HostSpecs specs)
         {
-            string value = (specs.WindowsBuild >= Windows11Build ? "Windows 11" : "Windows 10 veya eski") +
-                           $" (derleme {specs.WindowsBuild}), " + (specs.X64 ? "x64" : "x64 değil");
+            string value = (specs.WindowsBuild >= Windows11Build ? "Windows 11" : L.T("Windows 10 veya eski")) +
+                           L.F(" (derleme {0}), ", specs.WindowsBuild) + (specs.X64 ? "x64" : L.T("x64 değil"));
 
             if (!specs.X64)
-                return new(Verdict.Problem, "Windows", value, "macOS makineleri için x86-64 Windows gerekir.", true);
+                return new(Verdict.Problem, "Windows", value, L.T("macOS makineleri için x86-64 Windows gerekir."), true);
 
             return specs.WindowsBuild >= Windows11Build
                 ? new(Verdict.Good, "Windows", value, "")
-                : new(Verdict.Warning, "Windows", value, "reims-vgpu yalnızca Windows 11 üzerinde denendiğini belirtiyor.");
+                : new(Verdict.Warning, "Windows", value, L.T("reims-vgpu yalnızca Windows 11 üzerinde denendiğini belirtiyor."));
         }
 
         private static HostFinding Processor(HostSpecs specs)
         {
-            string value = $"{specs.Cpu} · {specs.Resources.LogicalCpus} iş parçacığı";
+            string value = L.F("{0} · {1} iş parçacığı", specs.Cpu, specs.Resources.LogicalCpus);
 
             if (!specs.Avx2)
-                return new(Verdict.Problem, "İşlemci", value, "AVX2 desteği yok. macOS 13 ve sonrası AVX2 ister.", true);
+                return new(Verdict.Problem, L.T("İşlemci"), value, L.T("AVX2 desteği yok. macOS 13 ve sonrası AVX2 ister."), true);
 
             if (specs.Cpu.Contains("AMD", StringComparison.OrdinalIgnoreCase))
             {
-                return new(Verdict.Warning, "İşlemci", value,
-                    "reims-vgpu belgeleri Windows'ta AMD işlemciyle bir deneme bildirmiyor.");
+                return new(Verdict.Warning, L.T("İşlemci"), value,
+                    L.T("reims-vgpu belgeleri Windows'ta AMD işlemciyle bir deneme bildirmiyor."));
             }
 
             return specs.Resources.LogicalCpus < 4
-                ? new(Verdict.Warning, "İşlemci", value, "4'ten az iş parçacığı: macOS çok yavaş çalışır.")
-                : new(Verdict.Good, "İşlemci", value, "");
+                ? new(Verdict.Warning, L.T("İşlemci"), value, L.T("4'ten az iş parçacığı: macOS çok yavaş çalışır."))
+                : new(Verdict.Good, L.T("İşlemci"), value, "");
         }
 
         private static HostFinding Hypervisor(HostSpecs specs) => specs.Hypervisor
-            ? new(Verdict.Good, "Sanallaştırma", "Windows Hypervisor Platform açık", "")
-            : new(Verdict.Problem, "Sanallaştırma", "Windows Hypervisor Platform kapalı",
-                "\"Windows özelliklerini aç veya kapat\" bölümünden açıp bilgisayarı yeniden başlatın. " +
-                "Açılamıyorsa BIOS'ta sanallaştırmayı etkinleştirin.");
+            ? new(Verdict.Good, L.T("Sanallaştırma"), L.T("Windows Hypervisor Platform açık"), "")
+            : new(Verdict.Problem, L.T("Sanallaştırma"), L.T("Windows Hypervisor Platform kapalı"),
+                L.T("\"Windows özelliklerini aç veya kapat\" bölümünden açıp bilgisayarı yeniden başlatın. Açılamıyorsa BIOS'ta sanallaştırmayı etkinleştirin."));
 
         private static HostFinding Graphics(HostSpecs specs)
         {
             if (!specs.Vulkan)
             {
-                return new(Verdict.Warning, "Ekran kartı", "Vulkan sürücüsü bulunamadı",
-                    "Ekran kartı sürücüsünü güncelleyin. O zamana kadar grafik olarak vmware-svga " +
-                    "seçilebilir (3B hızlandırma olmaz).");
+                return new(Verdict.Warning, L.T("Ekran kartı"), L.T("Vulkan sürücüsü bulunamadı"),
+                    L.T("Ekran kartı sürücüsünü güncelleyin. O zamana kadar grafik olarak vmware-svga seçilebilir (3B hızlandırma olmaz)."));
             }
 
             if (specs.Gpus.Count == 0)
-                return new(Verdict.Good, "Ekran kartı", "Vulkan sürücüsü kurulu", "");
+                return new(Verdict.Good, L.T("Ekran kartı"), L.T("Vulkan sürücüsü kurulu"), "");
 
             string value = string.Join(" + ", specs.Gpus.Select(g =>
-                g.Name + (g.Integrated ? " (tümleşik)" : " (harici)")));
+                g.Name + (g.Integrated ? L.T(" (tümleşik)") : L.T(" (harici)"))));
 
             if (specs.Gpus.Any(g => Regex.IsMatch(g.Name, @"GTX 10[5-8]0")))
             {
-                return new(Verdict.Warning, "Ekran kartı", value,
-                    "GTX 10 serisinde makine penceresinin açılışta donduğu bildirilmiş.");
+                return new(Verdict.Warning, L.T("Ekran kartı"), value,
+                    L.T("GTX 10 serisinde makine penceresinin açılışta donduğu bildirilmiş."));
             }
 
             return specs.Gpus.All(g => g.Integrated)
-                ? new(Verdict.Warning, "Ekran kartı", value,
-                    "Yalnızca tümleşik ekran kartı: görüntü için ek bellek kopyalanır, daha yavaş olabilir.")
-                : new(Verdict.Good, "Ekran kartı", value, "");
+                ? new(Verdict.Warning, L.T("Ekran kartı"), value,
+                    L.T("Yalnızca tümleşik ekran kartı: görüntü için ek bellek kopyalanır, daha yavaş olabilir."))
+                : new(Verdict.Good, L.T("Ekran kartı"), value, "");
         }
 
         private static HostFinding Memory(double total, double free)
         {
             string value = total <= 0
-                ? "Okunamadı"
-                : string.Create(CultureInfo.CurrentCulture, $"{total:0} GB (şu an boş {free:0.#} GB)");
+                ? L.T("Okunamadı")
+                : L.F("{0:0} GB (şu an boş {1:0.#} GB)", total, free);
 
             return total switch
             {
-                <= 0 => new(Verdict.Warning, "Bellek", value, ""),
-                < 8 => new(Verdict.Problem, "Bellek", value, "macOS ve Windows'u birlikte çalıştırmaya yetmez.", true),
-                < 16 => new(Verdict.Warning, "Bellek", value, "16 GB altı: makine çalışırken diğer programları kapatın."),
-                _ => new(Verdict.Good, "Bellek", value, "")
+                <= 0 => new(Verdict.Warning, L.T("Bellek"), value, ""),
+                < 8 => new(Verdict.Problem, L.T("Bellek"), value, L.T("macOS ve Windows'u birlikte çalıştırmaya yetmez."), true),
+                < 16 => new(Verdict.Warning, L.T("Bellek"), value, L.T("16 GB altı: makine çalışırken diğer programları kapatın.")),
+                _ => new(Verdict.Good, L.T("Bellek"), value, "")
             };
         }
 
         private static HostFinding Disk(double? free)
         {
             if (free is not double gib)
-                return new(Verdict.Warning, "Boş disk alanı", "Okunamadı", "");
+                return new(Verdict.Warning, L.T("Boş disk alanı"), L.T("Okunamadı"), "");
 
-            string value = $"{gib:0} GB (makine klasörünün sürücüsünde)";
+            string value = L.F("{0:0} GB (makine klasörünün sürücüsünde)", gib);
 
             return gib switch
             {
-                < 40 => new(Verdict.Problem, "Boş disk alanı", value, "macOS kurulumu için en az 40 GB boşaltın."),
-                < 100 => new(Verdict.Warning, "Boş disk alanı", value,
-                    "Sanal disk kullandıkça büyür; yer biterse makine duraklar."),
-                _ => new(Verdict.Good, "Boş disk alanı", value, "")
+                < 40 => new(Verdict.Problem, L.T("Boş disk alanı"), value, L.T("macOS kurulumu için en az 40 GB boşaltın.")),
+                < 100 => new(Verdict.Warning, L.T("Boş disk alanı"), value,
+                    L.T("Sanal disk kullandıkça büyür; yer biterse makine duraklar.")),
+                _ => new(Verdict.Good, L.T("Boş disk alanı"), value, "")
             };
         }
 
@@ -327,20 +325,19 @@ namespace Pomona.Services
             if (total >= suggestion.MemoryGiB + 4)
             {
                 int together = Math.Max(1, (int)((total - 8) / suggestion.MemoryGiB));
-                tips.Add($"Önerilen ayarlarla aynı anda en fazla {together} makine çalıştırın.");
+                tips.Add(L.F("Önerilen ayarlarla aynı anda en fazla {0} makine çalıştırın.", together));
             }
 
             if (specs.Resources.FreeMemoryGiB > 0 && specs.Resources.FreeMemoryGiB < suggestion.MemoryGiB)
-                tips.Add("Şu an boş bellek önerilen değerden az: başlatmadan önce programları veya diğer makineleri kapatın.");
+                tips.Add(L.T("Şu an boş bellek önerilen değerden az: başlatmadan önce programları veya diğer makineleri kapatın."));
 
             if (specs.Gpus.Any(g => g.Integrated) && specs.Gpus.Any(g => !g.Integrated))
             {
-                tips.Add("İki ekran kartı var; makine varsayılan olarak harici kartı kullanır. " +
-                         "Ekran diğer karta bağlıysa her kare kopyalanır.");
+                tips.Add(L.T("İki ekran kartı var; makine varsayılan olarak harici kartı kullanır. Ekran diğer karta bağlıysa her kare kopyalanır."));
             }
 
-            tips.Add("Sanal diski SSD üzerinde tutun.");
-            tips.Add("Kurulum bittikten sonra installer'ı makinenin Yönetim sekmesinden çıkarın.");
+            tips.Add(L.T("Sanal diski SSD üzerinde tutun."));
+            tips.Add(L.T("Kurulum bittikten sonra installer'ı makinenin Yönetim sekmesinden çıkarın."));
 
             return tips;
         }
