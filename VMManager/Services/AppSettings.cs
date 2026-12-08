@@ -14,6 +14,8 @@ namespace VMManager.Services
         public bool LightTheme { get; init; }
         public bool ScanOnStartup { get; init; } = true;
         public int RescanMinutes { get; init; }
+        /// <summary>Kullanıcı uyumluluk sonucunu görüp kuruluma devam etti.</summary>
+        public bool CompatibilityAccepted { get; init; }
     }
 
     /// <summary>settings.json. Dosya yolu yoksa ayarlar yalnızca bellekte tutulur.</summary>

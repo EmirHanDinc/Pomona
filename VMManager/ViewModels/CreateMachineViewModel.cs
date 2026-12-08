@@ -74,14 +74,14 @@ namespace VMManager.ViewModels
             host = readHost(vmDirectory);
 
             CpuChoices = Enumerable.Range(1, host.LogicalCpus).ToArray();
-            cpus = Math.Min(4, host.LogicalCpus);
+            cpus = HostAdvisor.SuggestCpus(host.LogicalCpus);
 
             int[] memory = { 4, 6, 8, 12, 16, 24, 32, 48, 64 };
             MemoryChoices = memory
                 .Where(g => host.TotalMemoryGiB <= 0 || g < host.TotalMemoryGiB)
                 .DefaultIfEmpty(4)
                 .ToArray();
-            memoryGiB = MemoryChoices.Contains(8) ? 8 : MemoryChoices[0];
+            memoryGiB = NearestMemory(HostAdvisor.SuggestMemory(host.TotalMemoryGiB));
 
             installerPath = FindInstallers().FirstOrDefault() ?? "";
 
@@ -242,6 +242,21 @@ namespace VMManager.ViewModels
 
             Revalidate();
         }
+
+        /// <summary>"Bu Bilgisayar" sayfasındaki önerilen ayarları seçer.</summary>
+        public void Apply(MachineSuggestion suggestion)
+        {
+            if (IsRunning)
+                return;
+
+            Cpus = Math.Clamp(suggestion.Cpus, 1, CpuChoices.Length);
+            MemoryGiB = NearestMemory(suggestion.MemoryGiB);
+            Resolution = suggestion.Resolution;
+            Graphics = suggestion.Graphics;
+        }
+
+        private int NearestMemory(int wanted) =>
+            MemoryChoices.Where(g => g <= wanted).DefaultIfEmpty(MemoryChoices[0]).Max();
 
         public void Cancel() => cancellation?.Cancel();
 

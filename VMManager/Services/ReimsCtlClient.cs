@@ -139,6 +139,23 @@ namespace VMManager.Services
             }
         }
 
+        /// <summary>"reims-ctl doctor" çıktısı; yalnızca okur. Çalıştırılamazsa null.</summary>
+        public async Task<string?> DoctorAsync()
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+            try
+            {
+                // Bir denetim başarısızsa çıkış kodu 1 olur; çıktı yine geçerlidir.
+                ProcessOutput output = await ExecuteAsync(new[] { "doctor" }, timeout.Token);
+                return output.StandardOutput;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException || IsLaunchError(ex))
+            {
+                return null;
+            }
+        }
+
         public async Task<StatusQueryResult> GetStatesAsync()
         {
             using var timeout = new CancellationTokenSource(QueryTimeout);

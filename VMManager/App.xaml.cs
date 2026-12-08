@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Windows;
@@ -9,8 +10,8 @@ using VMManager.Views;
 namespace VMManager
 {
     /// <summary>
-    /// Açılış: bileşenler eksikse önce kurulum ekranı, tamamsa doğrudan ana pencere.
-    /// "--setup" kurulum ekranını her durumda gösterir.
+    /// Açılış: ilk kullanımda veya bileşenler eksikse kurulum ekranı (önce uyumluluk
+    /// denetimi), aksi halde doğrudan ana pencere. "--setup" ekranı her durumda gösterir.
     /// </summary>
     public partial class App : Application
     {
@@ -19,9 +20,27 @@ namespace VMManager
             base.OnStartup(e);
 
             var log = new AppLog(AppPaths.LogFile);
+
+            // Beklenmeyen hatalar günlükte kalır ve gösterilir; açılıştakiler de.
+            DispatcherUnhandledException += (_, args) =>
+            {
+                log.Error("Uygulama", args.Exception.ToString());
+                MessageBox.Show(
+                    "Beklenmeyen bir hata oluştu:\n\n" + args.Exception.Message +
+                    "\n\nAyrıntılar günlükte:\n" + AppPaths.LogFile,
+                    "VM Manager", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                // Açık pencere yoksa devam edilemez.
+                args.Handled = MainWindow is { IsLoaded: true };
+            };
+
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+                log.Error("Uygulama", args.ExceptionObject.ToString() ?? "Bilinmeyen hata");
             SettingsStore settings = new SettingsStore(AppPaths.SettingsFile).Load();
 
-            log.Info("Uygulama", "VM Manager açıldı.");
+            log.Info("Uygulama",
+                $"VM Manager {typeof(App).Assembly.GetName().Version?.ToString(3)} açıldı " +
+                $"(Windows {Environment.OSVersion.Version}).");
 
             if (settings.LoadError != null)
                 log.Warn("Ayarlar", settings.LoadError);
@@ -29,12 +48,9 @@ namespace VMManager
             if (settings.Current.LightTheme)
                 Theme.ApplyLight(Resources);
 
-            // Beklenmeyen hatalar da günlükte kalsın.
-            DispatcherUnhandledException += (_, args) => log.Error("Uygulama", args.Exception.ToString());
-
             ComponentLocator locator = ComponentLocator.CreateDefault();
 
-            if (!e.Args.Contains("--setup") &&
+            if (!e.Args.Contains("--setup") && settings.Current.CompatibilityAccepted &&
                 locator.Find(settings.Current).IsComplete && HostChecks.HypervisorPlatformReady())
             {
                 OpenMainWindow(locator, settings, log);
@@ -49,7 +65,39 @@ namespace VMManager
                 HostChecks.VulkanPresent,
                 new RuntimeInstaller(new HttpClient { Timeout = TimeSpan.FromMinutes(30) }, locator.RuntimeRoot),
                 message => MessageBox.Show(setup, message, "VM Manager", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes));
+                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+                async () =>
+                {
+                    HostSpecs specs = await HostProbe.ReadAsync(
+                        Directory.Exists(settings.Current.VmFolder) ? settings.Current.VmFolder : AppPaths.VmDirectory,
+                        new ReimsCtlClient(locator.Find(settings.Current).ReimsCtl).DoctorAsync);
+
+                    // Başka bilgisayarlardaki sorunları incelemek için günlüğe yazılır.
+                    foreach (HostFinding finding in HostAdvisor.Assess(specs).Findings)
+                        log.Info("Uyumluluk", $"{finding.Title}: {finding.Verdict} · {finding.Value}");
+
+                    return specs;
+                },
+                () =>
+                {
+                    try
+                    {
+                        settings.Save(settings.Current with { CompatibilityAccepted = true });
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Kaydedilemezse denetim sonraki açılışta yeniden gösterilir.
+                        log.Warn("Ayarlar", "Uyumluluk onayı kaydedilemedi: " + ex.Message);
+                    }
+                },
+                HostChecks.EnableHypervisorPlatformAsync));
+
+            // Kurulum sonucu da günlükte kalır.
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SetupViewModel.IsRunning) && !viewModel.IsRunning)
+                    log.Info("Kurulum", viewModel.Status);
+            };
 
             viewModel.Completed += (_, _) =>
             {

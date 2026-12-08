@@ -1,6 +1,8 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace VMManager.Services
 {
@@ -116,6 +118,24 @@ namespace VMManager.Services
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Windows Hypervisor Platform özelliğini açar (yönetici izni ister). dism çıkış
+        /// kodunu döndürür; izin reddedilirse Win32Exception fırlatır.
+        /// </summary>
+        public static async Task<int> EnableHypervisorPlatformAsync()
+        {
+            using Process process = Process.Start(new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.SystemDirectory, "dism.exe"),
+                Arguments = "/online /enable-feature /featurename:HypervisorPlatform /all /norestart",
+                UseShellExecute = true,
+                Verb = "runas"
+            }) ?? throw new InvalidOperationException("dism başlatılamadı.");
+
+            await process.WaitForExitAsync();
+            return process.ExitCode;
         }
 
         /// <summary>Ekran kartı sürücüsünün Vulkan yükleyicisi kurulu mu?</summary>

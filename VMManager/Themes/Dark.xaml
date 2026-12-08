@@ -5,62 +5,73 @@
     <converters:PageConverter x:Key="PageConverter"/>
 
     <!-- RENKLER (açık tema bunları açılışta değiştirir: Services/Theme.cs) -->
-    <SolidColorBrush x:Key="WindowBg" Color="#0B1020"/>
-    <SolidColorBrush x:Key="SidebarBg" Color="#0E1526"/>
-    <SolidColorBrush x:Key="Panel" Color="#131D31"/>
-    <SolidColorBrush x:Key="Card" Color="#17243A"/>
-    <SolidColorBrush x:Key="CardHover" Color="#1C2B45"/>
-    <SolidColorBrush x:Key="Inset" Color="#111B2C"/>
-    <SolidColorBrush x:Key="Line" Color="#263751"/>
-    <SolidColorBrush x:Key="LineHover" Color="#526B98"/>
-    <SolidColorBrush x:Key="TextMain" Color="#E8EDF7"/>
-    <SolidColorBrush x:Key="Muted" Color="#8796B0"/>
-    <SolidColorBrush x:Key="Accent" Color="#7188FF"/>
-    <SolidColorBrush x:Key="AccentSoft" Color="#A6B6FF"/>
-    <SolidColorBrush x:Key="Success" Color="#48D6A0"/>
-    <SolidColorBrush x:Key="Warning" Color="#F4C477"/>
-    <SolidColorBrush x:Key="Danger" Color="#FF7B86"/>
-    <SolidColorBrush x:Key="Neutral" Color="#A7B1C2"/>
-    <SolidColorBrush x:Key="ButtonBg" Color="#1B2941"/>
-    <SolidColorBrush x:Key="ButtonLine" Color="#2A3A56"/>
-    <SolidColorBrush x:Key="NavText" Color="#AAB7CC"/>
-    <SolidColorBrush x:Key="NavHover" Color="#17223A"/>
-    <SolidColorBrush x:Key="NavSelected" Color="#202F4C"/>
-    <SolidColorBrush x:Key="ItemHover" Color="#293B5A"/>
-    <SolidColorBrush x:Key="ThumbBrush" Color="#33476A"/>
-    <SolidColorBrush x:Key="SidebarLine" Color="#1D2A40"/>
-    <SolidColorBrush x:Key="LogoBg" Color="#26365B"/>
-    <SolidColorBrush x:Key="SubtleText" Color="#71829F"/>
-    <SolidColorBrush x:Key="IconBg" Color="#293B60"/>
-    <SolidColorBrush x:Key="BadgeUnknown" Color="#3B3324"/>
-    <SolidColorBrush x:Key="BadgeRunning" Color="#15382F"/>
-    <SolidColorBrush x:Key="BadgeStopped" Color="#283143"/>
-    <SolidColorBrush x:Key="BadgeError" Color="#41232B"/>
+    <SolidColorBrush x:Key="WindowBg" Color="#0E1014"/>
+    <SolidColorBrush x:Key="SidebarBg" Color="#13161C"/>
+    <SolidColorBrush x:Key="Panel" Color="#171B22"/>
+    <SolidColorBrush x:Key="Card" Color="#171B22"/>
+    <SolidColorBrush x:Key="CardHover" Color="#1D222B"/>
+    <SolidColorBrush x:Key="Inset" Color="#101318"/>
+    <SolidColorBrush x:Key="Line" Color="#272D38"/>
+    <SolidColorBrush x:Key="LineHover" Color="#4A5568"/>
+    <SolidColorBrush x:Key="TextMain" Color="#F1F3F7"/>
+    <SolidColorBrush x:Key="Muted" Color="#99A2B3"/>
+    <SolidColorBrush x:Key="Accent" Color="#5A7DFF"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#9DB2FF"/>
+    <SolidColorBrush x:Key="Success" Color="#4ADE9E"/>
+    <SolidColorBrush x:Key="Warning" Color="#F5C76E"/>
+    <SolidColorBrush x:Key="Danger" Color="#FF7A85"/>
+    <SolidColorBrush x:Key="Neutral" Color="#AAB3C2"/>
+    <SolidColorBrush x:Key="ButtonBg" Color="#222833"/>
+    <SolidColorBrush x:Key="ButtonLine" Color="#303746"/>
+    <SolidColorBrush x:Key="NavText" Color="#B4BCCB"/>
+    <SolidColorBrush x:Key="NavHover" Color="#1B2029"/>
+    <SolidColorBrush x:Key="NavSelected" Color="#222A3A"/>
+    <SolidColorBrush x:Key="ItemHover" Color="#2C3442"/>
+    <SolidColorBrush x:Key="ThumbBrush" Color="#39414F"/>
+    <SolidColorBrush x:Key="SidebarLine" Color="#20252E"/>
+    <SolidColorBrush x:Key="LogoBg" Color="#243056"/>
+    <SolidColorBrush x:Key="SubtleText" Color="#7B8496"/>
+    <SolidColorBrush x:Key="IconBg" Color="#222B44"/>
+    <SolidColorBrush x:Key="BadgeUnknown" Color="#3A3120"/>
+    <SolidColorBrush x:Key="BadgeRunning" Color="#12362A"/>
+    <SolidColorBrush x:Key="BadgeStopped" Color="#272D38"/>
+    <SolidColorBrush x:Key="BadgeError" Color="#40222A"/>
 
-    <!-- YAZI -->
+    <!-- YAZI VE SİMGE -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <Style x:Key="Icon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+
     <Style x:Key="PageTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="26"/>
-        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
     <Style x:Key="PageSubtitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-        <Setter Property="Margin" Value="0,6,0,0"/>
+        <Setter Property="Margin" Value="0,4,0,0"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 
     <Style x:Key="Label" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontSize" Value="12"/>
         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
     </Style>
 
     <Style x:Key="SectionLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+        <Setter Property="FontSize" Value="11"/>
         <Setter Property="FontWeight" Value="Bold"/>
     </Style>
 
     <Style x:Key="FieldValue" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Margin" Value="0,4,12,0"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
@@ -72,8 +83,9 @@
         <Setter Property="Background" Value="{DynamicResource ButtonBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource ButtonLine}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="13,9"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="14,7"/>
+        <Setter Property="MinHeight" Value="36"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -85,23 +97,24 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8"
-                            Padding="{TemplateBinding Padding}">
+                            CornerRadius="8">
                         <Grid>
-                            <ContentPresenter
+                            <Border x:Name="shine" Background="White" CornerRadius="7" Opacity="0"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="shine" Property="Opacity" Value="0.07"/>
                             <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource LineHover}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="bd" Property="BorderBrush" Value="{DynamicResource AccentSoft}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.75"/>
+                            <Setter TargetName="bd" Property="Opacity" Value="0.8"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="bd" Property="Opacity" Value="0.4"/>
@@ -118,23 +131,27 @@
         <Setter Property="Foreground" Value="White"/>
     </Style>
 
-    <!-- SOL MENÜ -->
+    <!-- SOL MENÜ: simge Tag ile verilir -->
     <Style x:Key="NavItem" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource NavText}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Margin" Value="0,3"/>
+        <Setter Property="Margin" Value="0,2"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="bd"
-                            Background="Transparent"
-                            BorderBrush="Transparent"
-                            BorderThickness="1"
-                            CornerRadius="8"
-                            Padding="12,11">
-                        <ContentPresenter/>
+                    <Border x:Name="bd" Background="Transparent" BorderBrush="Transparent"
+                            BorderThickness="1" CornerRadius="8" Height="40">
+                        <Grid>
+                            <Border x:Name="mark" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left"
+                                    Background="{DynamicResource Accent}" Visibility="Collapsed"/>
+                            <StackPanel Orientation="Horizontal" Margin="13,0" VerticalAlignment="Center">
+                                <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource Icon}"
+                                           FontSize="16" Width="20" Margin="0,0,12,0"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -145,6 +162,33 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="bd" Property="Background" Value="{DynamicResource NavSelected}"/>
+                            <Setter TargetName="mark" Property="Visibility" Value="Visible"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- SEKME -->
+    <Style x:Key="SegmentTab" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="bd" Background="Transparent" CornerRadius="7" Padding="20,7">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource NavHover}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource ItemHover}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -158,7 +202,7 @@
         <Setter Property="Background" Value="{DynamicResource Panel}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="13"/>
+        <Setter Property="CornerRadius" Value="12"/>
     </Style>
 
     <!-- SAYFA: görünür olurken yumuşak geçiş -->
@@ -183,8 +227,8 @@
         <Setter Property="Background" Value="{DynamicResource Inset}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource TextMain}"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="36"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -227,8 +271,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
         <Setter Property="Background" Value="{DynamicResource Inset}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="MinHeight" Value="34"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="MinHeight" Value="36"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
@@ -269,16 +313,77 @@
         </Setter>
     </Style>
 
+    <!-- Onay kutuları anahtar görünümünde -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid x:Name="root" Background="Transparent">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border x:Name="track" Width="38" Height="21" CornerRadius="10.5" BorderThickness="1"
+                                Background="{DynamicResource Inset}" BorderBrush="{DynamicResource LineHover}">
+                            <Ellipse x:Name="knob" Width="13" Height="13" Margin="3,0" HorizontalAlignment="Left"
+                                     Fill="{DynamicResource Muted}"/>
+                        </Border>
+                        <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                          HorizontalAlignment="Left"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="track" Property="Background" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="knob" Property="Fill" Value="White"/>
+                            <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource AccentSoft}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource TextMain}"/>
-        <Setter Property="FontSize" Value="12"/>
-        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <StackPanel x:Name="root" Orientation="Horizontal" Background="Transparent">
+                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                            <Ellipse x:Name="ring" Stroke="{DynamicResource LineHover}" StrokeThickness="1.5"
+                                     Fill="{DynamicResource Inset}"/>
+                            <Ellipse x:Name="dot" Width="8" Height="8" Fill="White" Visibility="Collapsed"/>
+                        </Grid>
+                        <ContentPresenter Margin="9,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="ring" Property="Fill" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="ring" Property="Stroke" Value="{DynamicResource Accent}"/>
+                            <Setter TargetName="dot" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ring" Property="Stroke" Value="{DynamicResource AccentSoft}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="root" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- İPUCU -->

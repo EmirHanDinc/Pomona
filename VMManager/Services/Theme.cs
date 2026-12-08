@@ -12,17 +12,17 @@ namespace VMManager.Services
     {
         private static readonly Dictionary<string, string> Light = new()
         {
-            ["WindowBg"] = "#F4F6FB", ["SidebarBg"] = "#FFFFFF", ["Panel"] = "#FFFFFF",
-            ["Card"] = "#FFFFFF", ["CardHover"] = "#EEF2FF", ["Inset"] = "#F1F4F9",
-            ["Line"] = "#D5DCE8", ["LineHover"] = "#8FA2CE", ["TextMain"] = "#172033",
-            ["Muted"] = "#5B6880", ["Accent"] = "#4A63E7", ["AccentSoft"] = "#3F56C9",
-            ["Success"] = "#127A55", ["Warning"] = "#8A5A00", ["Danger"] = "#C22F3D",
-            ["Neutral"] = "#566176", ["ButtonBg"] = "#E9EDF6", ["ButtonLine"] = "#CFD7E6",
-            ["NavText"] = "#46536B", ["NavHover"] = "#EEF1F8", ["NavSelected"] = "#DFE6FA",
-            ["ItemHover"] = "#E4EAF8", ["ThumbBrush"] = "#B8C3D9", ["SidebarLine"] = "#DDE3EE",
-            ["LogoBg"] = "#E1E7FB", ["SubtleText"] = "#6C7A94", ["IconBg"] = "#E1E7FB",
-            ["BadgeUnknown"] = "#FBF0D6", ["BadgeRunning"] = "#D9F3E8",
-            ["BadgeStopped"] = "#E6EAF2", ["BadgeError"] = "#FBE0E3"
+            ["WindowBg"] = "#F3F5F9", ["SidebarBg"] = "#FFFFFF", ["Panel"] = "#FFFFFF",
+            ["Card"] = "#FFFFFF", ["CardHover"] = "#F7F9FF", ["Inset"] = "#F0F2F7",
+            ["Line"] = "#E0E4EC", ["LineHover"] = "#A9B6D3", ["TextMain"] = "#161B26",
+            ["Muted"] = "#5D687C", ["Accent"] = "#3D63F0", ["AccentSoft"] = "#3453CC",
+            ["Success"] = "#10784F", ["Warning"] = "#8A5A00", ["Danger"] = "#C42B3A",
+            ["Neutral"] = "#566074", ["ButtonBg"] = "#EEF1F7", ["ButtonLine"] = "#D8DEEA",
+            ["NavText"] = "#475268", ["NavHover"] = "#F0F3F9", ["NavSelected"] = "#E6ECFD",
+            ["ItemHover"] = "#E3E8F4", ["ThumbBrush"] = "#BCC5D6", ["SidebarLine"] = "#E3E7EF",
+            ["LogoBg"] = "#E3E9FD", ["SubtleText"] = "#6E788C", ["IconBg"] = "#E8EDFD",
+            ["BadgeUnknown"] = "#FBF0D5", ["BadgeRunning"] = "#DAF3E7",
+            ["BadgeStopped"] = "#E9ECF3", ["BadgeError"] = "#FCE2E5"
         };
 
         public static void ApplyLight(ResourceDictionary resources)

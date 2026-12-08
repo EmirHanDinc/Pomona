@@ -16,7 +16,8 @@ namespace VMManager.ViewModels
         Details,
         Create,
         Settings,
-        Logs
+        Logs,
+        System
     }
 
     /// <summary>Yeni Makine ekranının dış bağımlılıkları.</summary>
@@ -37,6 +38,7 @@ namespace VMManager.ViewModels
         private readonly Func<string, bool> confirm;
         private readonly Func<HostInfo> readHost;
         private readonly AppLog log;
+        private readonly Func<int, Task<string?>>? checkWindow;
         private string lastScanSummary = "";
 
         // Anahtar klasör yolu: yeniden tarama süren işlemi kaybettirmez.
@@ -69,9 +71,12 @@ namespace VMManager.ViewModels
             CreateOptions create,
             ManageOptions? manage = null,
             SettingsOptions? settings = null,
-            AppLog? log = null)
+            AppLog? log = null,
+            Func<Task<HostSpecs>>? probeHost = null,
+            Func<int, Task<string?>>? checkWindow = null)
         {
             this.log = log ??= new AppLog();
+            this.checkWindow = checkWindow;
             backend = new LoggingBackend(backend, log);
 
             // Kullanıcıya gösterilen her uyarı günlüğe de yazılır.
@@ -123,6 +128,15 @@ namespace VMManager.ViewModels
 
             Logs = new LogsViewModel(log, () => Machines, showWarning);
 
+            Host = new SystemViewModel(
+                probeHost ?? (() => HostProbe.ReadAsync(create.VmDirectory, null)),
+                suggestion =>
+                {
+                    CurrentPage = Page.Create;
+                    Create.Apply(suggestion);
+                },
+                log);
+
             StartCommand = MachineCommand(StartAsync, m => m.CanStart);
             ShutdownCommand = MachineCommand(ShutdownAsync, m => m.CanStop);
             RestartCommand = MachineCommand(RestartAsync, m => m.CanStop);
@@ -170,6 +184,7 @@ namespace VMManager.ViewModels
         public ManageViewModel Manage { get; }
         public SettingsViewModel Settings { get; }
         public LogsViewModel Logs { get; }
+        public SystemViewModel Host { get; }
 
         public RelayCommand NavigateCommand { get; }
         public RelayCommand OpenDetailsCommand { get; }
@@ -195,6 +210,8 @@ namespace VMManager.ViewModels
                     Settings.Refresh();
                 else if (value == Page.Logs)
                     Logs.Refresh();
+                else if (value == Page.System)
+                    _ = Host.RefreshAsync();
             }
         }
 
@@ -627,6 +644,17 @@ namespace VMManager.ViewModels
                     $"{name}: başlatma komutu tamamlandı ama makine çalışıyor görünmüyor.\n\n" +
                     $"Ayrıntı için: reims-ctl logs {status.Name}");
             }
+            else if (checkWindow != null && CurrentState(path)?.Pid is int pid)
+            {
+                // Başlatma işlemi pencere denetimini beklemez.
+                _ = ReportWindowAsync(name, pid);
+            }
+        }
+
+        private async Task ReportWindowAsync(string name, int pid)
+        {
+            if (await checkWindow!(pid) is string problem)
+                showWarning($"{name}: {problem}");
         }
 
         /// <returns>Makinenin durduğu doğrulandıysa true.</returns>

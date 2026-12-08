@@ -198,7 +198,7 @@ namespace VMManager.ViewModels
 
             AppSettings before = options.Store.Current;
 
-            var wanted = new AppSettings
+            AppSettings wanted = before with
             {
                 ReimsCtlPath = ReimsCtlPath,
                 QemuPath = QemuPath,

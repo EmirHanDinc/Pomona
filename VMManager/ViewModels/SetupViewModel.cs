@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -22,7 +21,12 @@ namespace VMManager.ViewModels
         Func<bool> HypervisorReady,
         Func<bool> VulkanPresent,
         RuntimeInstaller Installer,
-        Func<string, bool> Confirm);
+        Func<string, bool> Confirm,
+        // Verilirse kurulum uyumluluk denetimiyle başlar.
+        Func<Task<HostSpecs>>? Probe = null,
+        Action? Accepted = null,
+        // Verilmezse Windows özelliğine dokunulmaz.
+        Func<Task<int>>? EnableHypervisor = null);
 
     /// <summary>İlk açılış: bileşenleri denetler, eksikleri kurar.</summary>
     public class SetupViewModel : ViewModelBase
@@ -34,27 +38,109 @@ namespace VMManager.ViewModels
         private bool isRunning;
         private bool softwareReady;
         private bool hypervisorReady;
+        private bool isCompatibilityStep;
+        private bool restartNeeded;
+        private bool isChecking;
+        private HostReport? report;
 
         public SetupViewModel(SetupOptions options)
         {
             this.options = options;
 
-            InstallCommand = new RelayCommand(async _ => await InstallAsync(), _ => !IsRunning && !SoftwareReady);
-            EnableHypervisorCommand = new RelayCommand(
-                async _ => await EnableHypervisorAsync(), _ => !IsRunning && !HypervisorReady);
+            InstallCommand = new RelayCommand(
+                async _ => await InstallAsync(), _ => !IsRunning && (!SoftwareReady || NeedsHypervisor));
             RecheckCommand = new RelayCommand(_ => Check(), _ => !IsRunning);
             CancelCommand = new RelayCommand(_ => cancellation?.Cancel(), _ => cancellation is not null);
             ContinueCommand = new RelayCommand(
                 _ => Completed?.Invoke(this, EventArgs.Empty), _ => !IsRunning && SoftwareReady);
 
+            AcceptCommand = new RelayCommand(
+                _ => Accept(), _ => !isChecking && Report?.CanInstall != false);
+            RetryCommand = new RelayCommand(async _ => await CheckCompatibilityAsync(), _ => !isChecking);
+
             Check();
+
+            if (options.Probe != null)
+            {
+                IsCompatibilityStep = true;
+                _ = CheckCompatibilityAsync();
+            }
         }
+
+        public ICommand AcceptCommand { get; }
+        public ICommand RetryCommand { get; }
+
+        /// <summary>İlk adım: bilgisayar uygun mu? Onaydan sonra bileşenler gösterilir.</summary>
+        public bool IsCompatibilityStep
+        {
+            get => isCompatibilityStep;
+            private set
+            {
+                Set(ref isCompatibilityStep, value);
+                OnPropertyChanged(nameof(IsComponentStep));
+                OnPropertyChanged(nameof(Subtitle));
+            }
+        }
+
+        public bool IsComponentStep => !IsCompatibilityStep;
+
+        public string Subtitle => IsCompatibilityStep
+            ? "1/2 · Önce bilgisayarınız denetlenir. Bu adımda hiçbir şey indirilmez."
+            : "2/2 · Gerekli bileşenler denetlenir.";
+
+        public HostReport? Report
+        {
+            get => report;
+            private set => Set(ref report, value);
+        }
+
+        public async Task CheckCompatibilityAsync()
+        {
+            isChecking = true;
+            Status = "Bilgisayar denetleniyor…";
+
+            try
+            {
+                Report = HostAdvisor.Assess(await options.Probe!());
+
+                Status = !Report.CanInstall
+                    ? "Bu bilgisayar gereken koşulları karşılamıyor, kurulum yapılmayacak."
+                    : Report.Verdict == Verdict.Good
+                        ? "Her şey uygun."
+                        : "Kuruluma devam edebilirsiniz; işaretli maddelere dikkat edin.";
+            }
+            catch (Exception exception)
+            {
+                // Denetim yapılamaması kurulumu engellemez.
+                Report = null;
+                Status = "Denetim yapılamadı: " + exception.Message;
+            }
+            finally
+            {
+                isChecking = false;
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        private void Accept()
+        {
+            options.Accepted?.Invoke();
+            IsCompatibilityStep = false;
+            Status = "";
+            Check();
+
+            // Eksik varsa onay sorulup hepsi birden kurulur.
+            if (!SoftwareReady || NeedsHypervisor)
+                _ = InstallAsync();
+        }
+
+        private bool NeedsHypervisor =>
+            options.EnableHypervisor != null && !HypervisorReady && !restartNeeded;
 
         /// <summary>Kullanıcı "Programı Aç" dediğinde.</summary>
         public event EventHandler? Completed;
 
         public ICommand InstallCommand { get; }
-        public ICommand EnableHypervisorCommand { get; }
         public ICommand RecheckCommand { get; }
         public ICommand CancelCommand { get; }
         public ICommand ContinueCommand { get; }
@@ -112,7 +198,7 @@ namespace VMManager.ViewModels
                     "Windows Hypervisor Platform",
                     HypervisorReady
                         ? "Açık"
-                        : "Kapalı. Sanal makine başlatmak için gerekli; açtıktan sonra Windows yeniden başlatılır.",
+                        : "Kapalı. Açtıktan sonra Windows'u yeniden başlatın; yine kapalıysa BIOS'ta sanallaştırmayı açın.",
                     HypervisorReady, true),
                 new ComponentRow(
                     "Vulkan ekran sürücüsü",
@@ -126,98 +212,100 @@ namespace VMManager.ViewModels
         private static ComponentRow Row(string name, bool ok, string source, string path) =>
             new(name, ok ? $"{source}: {path}" : "Kurulu değil", ok, true);
 
+        /// <summary>Eksik olan her şeyi tek onayla kurar: Windows özelliği ve bileşen paketi.</summary>
         public async Task InstallAsync()
         {
+            bool software = !SoftwareReady;
+            bool hypervisor = NeedsHypervisor;
+
+            if (IsRunning || (!software && !hypervisor))
+                return;
+
             cancellation = new CancellationTokenSource();
             IsRunning = true;
-            string result = "";
+            var results = new List<string>();
 
             try
             {
-                Status = "Son sürüm sorgulanıyor…";
-                RuntimePackage package = await options.Installer.GetLatestAsync(cancellation.Token);
+                RuntimePackage? package = null;
+                var steps = new List<string>();
+
+                if (hypervisor)
+                {
+                    steps.Add("• Windows Hypervisor Platform açılacak (yönetici izni istenir, " +
+                              "sonrasında bilgisayarı yeniden başlatmanız gerekir)");
+                }
+
+                if (software)
+                {
+                    Status = "Son sürüm sorgulanıyor…";
+                    package = await options.Installer.GetLatestAsync(cancellation.Token);
+
+                    steps.Add($"• {RuntimeInstaller.ProjectPage} projesinden {package.FileName} " +
+                              $"({package.Size >> 20} MB) indirilip kurulacak (reims-ctl, reims-util, QEMU)");
+                }
 
                 if (!options.Confirm(
-                        $"{RuntimeInstaller.ProjectPage} projesinden şu paket indirilip kurulacak:\n\n" +
-                        $"{package.FileName}\n{package.Size >> 20} MB\n\n" +
-                        "İçinde reims-ctl, reims-util ve QEMU var. Devam edilsin mi?"))
+                        "Bilgisayarı hazırlamak için şunlar yapılacak:\n\n" +
+                        string.Join("\n\n", steps) + "\n\nDevam edilsin mi?"))
                 {
-                    result = "Kurulum yapılmadı.";
+                    results.Add("Kurulum yapılmadı.");
                     return;
                 }
 
-                await options.Installer.InstallAsync(
-                    package, new Progress<string>(text => { if (IsRunning) Status = text; }), cancellation.Token);
+                // Yönetici izni penceresi, kullanıcı ekran başındayken ilk sırada çıkar.
+                if (hypervisor)
+                    results.Add(await EnableHypervisorAsync());
 
-                result = $"Kurulum tamamlandı ({package.Version}).";
+                if (package != null)
+                {
+                    await options.Installer.InstallAsync(
+                        package, new Progress<string>(text => { if (IsRunning) Status = text; }),
+                        cancellation.Token);
+
+                    results.Add($"Bileşenler kuruldu ({package.Version}).");
+                }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                result = "Kurulum iptal edildi.";
+                results.Add("Kurulum iptal edildi.");
             }
             catch (Exception exception) when (
                 exception is HttpRequestException or IOException or InvalidDataException or
                     UnauthorizedAccessException or JsonException or KeyNotFoundException or
                     InvalidOperationException or OperationCanceledException)
             {
-                result = $"Kurulum başarısız: {exception.Message}";
+                results.Add($"Kurulum başarısız: {exception.Message}");
             }
             finally
             {
                 cancellation.Dispose();
                 cancellation = null;
+                Status = string.Join(" ", results);
                 IsRunning = false;
-                Status = result;
                 Check();
                 OnPropertyChanged(nameof(EverythingReady));
             }
         }
 
-        private async Task EnableHypervisorAsync()
+        private async Task<string> EnableHypervisorAsync()
         {
-            if (!options.Confirm(
-                    "Windows'un \"Windows Hypervisor Platform\" özelliği açılacak. Yönetici izni " +
-                    "istenir ve sonrasında bilgisayarı yeniden başlatmanız gerekir. Devam edilsin mi?"))
-            {
-                return;
-            }
-
-            IsRunning = true;
-
             try
             {
                 Status = "Windows özelliği açılıyor…";
-
-                using Process? process = Process.Start(new ProcessStartInfo
-                {
-                    FileName = Path.Combine(Environment.SystemDirectory, "dism.exe"),
-                    Arguments = "/online /enable-feature /featurename:HypervisorPlatform /all /norestart",
-                    UseShellExecute = true,
-                    Verb = "runas"
-                });
-
-                if (process is null)
-                {
-                    Status = "Windows özelliği açılamadı.";
-                    return;
-                }
-
-                await process.WaitForExitAsync();
+                int code = await options.EnableHypervisor!();
 
                 // 3010 = başarılı, yeniden başlatma gerekli.
-                Status = process.ExitCode is 0 or 3010
-                    ? "Özellik açıldı. Bilgisayarı yeniden başlatın."
-                    : $"Özellik açılamadı (dism çıkış kodu {process.ExitCode}).";
+                if (code is not (0 or 3010))
+                    return $"Windows özelliği açılamadı (dism çıkış kodu {code}).";
+
+                restartNeeded = true;
+                return "Windows özelliği açıldı: bilgisayarı yeniden başlatın.";
             }
             catch (Win32Exception exception)
             {
                 // Kullanıcı yönetici iznini reddetti.
-                Status = $"Windows özelliği açılamadı: {exception.Message}";
-            }
-            finally
-            {
-                IsRunning = false;
-                Check();
+                return $"Windows özelliği açılamadı: {exception.Message}";
             }
         }
     }

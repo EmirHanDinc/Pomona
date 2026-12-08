@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -23,6 +23,7 @@ namespace VMManager
         public MainWindow(SettingsStore? store = null, AppLog? log = null)
         {
             InitializeComponent();
+            TitleBar.Match(this);
 
             store ??= new SettingsStore();
             AppSettings settings = store.Current;
@@ -33,10 +34,12 @@ namespace VMManager
 
             ScanLocationStore locations = ScanLocationStore.CreateDefault();
 
+            var reims = new ReimsCtlClient(components.ReimsCtl);
+
             viewModel = new MainViewModel(
                 locations,
                 new VmScanner(),
-                new ReimsCtlClient(components.ReimsCtl),
+                reims,
                 () => PickFolder("Sanal makinelerin bulunduğu klasörü seç"),
                 ShowWarning,
                 Confirm,
@@ -50,7 +53,9 @@ namespace VMManager
                 new SettingsOptions(
                     store, new RegistryStartup(), PickFolder, PickProgram,
                     components.ReimsCtl, components.QemuSystem),
-                log);
+                log,
+                () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
+                VmWindow.CheckAsync);
 
             viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
 

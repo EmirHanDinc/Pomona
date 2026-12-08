@@ -12,7 +12,7 @@
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Button DockPanel.Dock="Right" Content="Klasörü Aç" Margin="9,0,0,0" Command="{Binding OpenFolderCommand}"/>
-            <Button DockPanel.Dock="Right" Content="↻ Yenile" Margin="9,0,0,0" Command="{Binding RefreshCommand}"/>
+            <Button DockPanel.Dock="Right" Content="Yenile" Margin="9,0,0,0" Command="{Binding RefreshCommand}"/>
             <ComboBox Width="250" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
                       DisplayMemberPath="Title"/>
             <ComboBox Width="110" Margin="9,0,0,0" ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}"/>

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using VMManager.ViewModels;
 
 namespace VMManager.Views
@@ -8,6 +8,7 @@ namespace VMManager.Views
         public SetupWindow()
         {
             InitializeComponent();
+            Services.TitleBar.Match(this);
 
             Closing += (_, e) =>
             {
