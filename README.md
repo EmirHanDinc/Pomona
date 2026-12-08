@@ -78,6 +78,10 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
    - [reims-vgpu](https://github.com/steelbrain/reims-vgpu) projesinin resmî Windows paketini indirir ve SHA-256 özetini doğrular.
 4. **Yeni Makine** ekranından macOS sürümünü seçin. Makine açılınca macOS kurulumunu kendi penceresinde tamamlayın; bittiğinde **Yönetim** sekmesinden installer'ı çıkarın.
 
+## 🔄 Güncellemeler
+
+Pomona açılışta GitHub'daki son sürümü sorar ve yenisi varsa kenar çubuğunda gösterir; kendiliğinden bir şey indirmez veya kurmaz. İstemiyorsanız **Ayarlar** ekranından kapatabilirsiniz. Yeni kurulum dosyasını eskisinin üzerine kurmanız yeterlidir.
+
 ## 🩺 Sorun mu var?
 
 **Makine "Çalışıyor" görünüyor ama pencere yok.** WSM kuruluysa makine penceresini ekran dışında tutabiliyor. Saatin yanındaki simgesinden WSM'den tamamen çıkın, makineyi kapatıp yeniden başlatın.

@@ -15,7 +15,8 @@ namespace Pomona.ViewModels
         Func<string, string?> PickFolder,
         Func<string, string?> PickProgram,
         string ActiveReimsCtl,
-        string ActiveQemu);
+        string ActiveQemu,
+        ComponentUpdateViewModel? Components = null);
 
     public sealed record RescanChoice(int Minutes, string Title)
     {
@@ -37,6 +38,7 @@ namespace Pomona.ViewModels
         private bool scanOnStartup;
         private int rescanMinutes;
         private bool startWithWindows;
+        private bool checkForUpdates;
         private string? selectedLocation;
         private string status = "";
 
@@ -121,6 +123,8 @@ namespace Pomona.ViewModels
         public bool ScanOnStartup { get => scanOnStartup; set => Set(ref scanOnStartup, value); }
         public int RescanMinutes { get => rescanMinutes; set => Set(ref rescanMinutes, value); }
         public bool StartWithWindows { get => startWithWindows; set => Set(ref startWithWindows, value); }
+        public bool CheckForUpdates { get => checkForUpdates; set => Set(ref checkForUpdates, value); }
+        public ComponentUpdateViewModel? Components => options.Components;
 
         public string? SelectedLocation
         {
@@ -145,6 +149,7 @@ namespace Pomona.ViewModels
             LightTheme = saved.LightTheme;
             ScanOnStartup = saved.ScanOnStartup;
             RescanMinutes = saved.RescanMinutes;
+            CheckForUpdates = saved.CheckForUpdates;
             Status = "";
 
             try
@@ -205,7 +210,8 @@ namespace Pomona.ViewModels
                 VmFolder = VmFolder,
                 LightTheme = LightTheme,
                 ScanOnStartup = ScanOnStartup,
-                RescanMinutes = RescanMinutes
+                RescanMinutes = RescanMinutes,
+                CheckForUpdates = CheckForUpdates
             };
 
             try

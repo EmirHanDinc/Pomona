@@ -63,6 +63,23 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource SectionPanel}" DataContext="{Binding Components}">
+                    <Border.Resources>
+                        <BooleanToVisibilityConverter x:Key="Visible"/>
+                    </Border.Resources>
+                    <StackPanel>
+                        <TextBlock Text="BİLEŞENLER (reims-vgpu, QEMU)" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource Note}" Margin="0,8,0,0"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="Güncelle" Command="{Binding UpdateCommand}" Margin="0,0,9,0"
+                                    Visibility="{Binding CanUpdate, Mode=OneWay, Converter={StaticResource Visible}}"/>
+                            <Button Content="Önceki Pakete Dön" Command="{Binding RollbackCommand}" Margin="0,0,9,0"
+                                    Visibility="{Binding CanRollback, Mode=OneWay, Converter={StaticResource Visible}}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource Note}"/>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource SectionPanel}">
                     <StackPanel>
                         <TextBlock Text="TARAMA KONUMLARI" Style="{StaticResource SectionLabel}"/>
@@ -110,7 +127,9 @@
                         <CheckBox Content="Program açılınca makineleri otomatik tara"
                                   IsChecked="{Binding ScanOnStartup}" Margin="0,0,0,10"/>
                         <CheckBox Content="Windows açılışında Pomona'yı başlat (sanal makine başlatılmaz)"
-                                  IsChecked="{Binding StartWithWindows}"/>
+                                  IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10"/>
+                        <CheckBox Content="Açılışta yeni Pomona sürümünü denetle (GitHub'a sorulur)"
+                                  IsChecked="{Binding CheckForUpdates}"/>
                         <TextBlock Text="Düzenli yeniden tarama" Style="{StaticResource FieldLabel}"/>
                         <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding RescanChoices}"
                                   DisplayMemberPath="Title" SelectedValuePath="Minutes"

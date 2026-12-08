@@ -22,6 +22,7 @@ namespace Pomona.Services
     {
         public const string ProjectPage = "https://github.com/steelbrain/reims-vgpu";
         private const string CurrentFile = "current.txt";
+        private const string PreviousFile = "previous.txt";
 
         private readonly HttpClient http;
         private readonly string root;
@@ -46,6 +47,49 @@ namespace Pomona.Services
 
         /// <summary>Kurulacak paket.</summary>
         public RuntimePackage Package { get; }
+
+        /// <summary>Etkin paketin sürümü; Pomona hiç paket kurmadıysa null.</summary>
+        public string? CurrentVersion => Installed(CurrentFile);
+
+        /// <summary>Geri dönülebilecek paket; yoksa null.</summary>
+        public string? PreviousVersion =>
+            Installed(PreviousFile) is string previous && previous != CurrentVersion ? previous : null;
+
+        public bool IsInstalled(string version) =>
+            File.Exists(Path.Combine(root, version, "bin", "reims-ctl.exe")) &&
+            File.Exists(Path.Combine(root, version, "qemu", "bin", "qemu-system-x86_64.exe"));
+
+        /// <summary>İndirilmiş bir pakete geçer; şu anki paket geri dönülebilsin diye saklanır.</summary>
+        public void Activate(string version)
+        {
+            if (!IsInstalled(version))
+                throw new IOException("Paket eksik veya silinmiş: " + version);
+
+            string? current = CurrentVersion;
+
+            if (current != null && current != version)
+                File.WriteAllText(Path.Combine(root, PreviousFile), current);
+
+            File.WriteAllText(Path.Combine(root, CurrentFile), version);
+        }
+
+        private string? Installed(string pointer)
+        {
+            try
+            {
+                string file = Path.Combine(root, pointer);
+
+                if (!File.Exists(file))
+                    return null;
+
+                string version = Path.GetFileName(File.ReadAllText(file).Trim());
+                return version.Length > 0 && IsInstalled(version) ? version : null;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
 
         /// <summary>Etkin paket klasörü; kurulu değilse var olmayan bir yol.</summary>
         public static string CurrentDirectory(string root)
@@ -122,7 +166,7 @@ namespace Pomona.Services
                 // Aynı sürümün yarım kalmış eski klasörü yalnızca programın kendi klasöründedir.
                 DeleteIfExists(target);
                 Directory.Move(content, target);
-                File.WriteAllText(Path.Combine(root, CurrentFile), package.Version);
+                Activate(package.Version);
             }
             finally
             {

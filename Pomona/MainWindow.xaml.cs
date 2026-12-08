@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -35,6 +38,12 @@ namespace Pomona
             ScanLocationStore locations = ScanLocationStore.CreateDefault();
 
             var reims = new ReimsCtlClient(components.ReimsCtl);
+            log ??= new AppLog();
+
+            var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+            var updates = new UpdateViewModel(
+                () => UpdateChecker.CheckAsync(http, typeof(MainWindow).Assembly.GetName().Version!),
+                OpenPage);
 
             viewModel = new MainViewModel(
                 locations,
@@ -52,14 +61,20 @@ namespace Pomona
                 new ManageOptions(components.QemuImg, PickFolder, customFolder),
                 new SettingsOptions(
                     store, new RegistryStartup(), PickFolder, PickProgram,
-                    components.ReimsCtl, components.QemuSystem),
+                    components.ReimsCtl, components.QemuSystem,
+                    new ComponentUpdateViewModel(
+                        new RuntimeInstaller(http, ComponentLocator.CreateDefault().RuntimeRoot),
+                        components.Source, components.Source == "Pomona paketi",
+                        () => viewModel!.Machines.Any(m => m.CanStop),
+                        Confirm, log)),
                 log,
                 () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
                 VmWindow.CheckAsync,
                 new ReportOptions(
                     PickReportFile,
                     () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
-                    ShowInformation));
+                    ShowInformation),
+                updates);
 
             viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
 
@@ -79,6 +94,9 @@ namespace Pomona
                 await viewModel.InitializeAsync(settings.ScanOnStartup);
                 statusTimer.Start();
                 ScheduleRescan(settings.RescanMinutes);
+
+                if (settings.CheckForUpdates)
+                    await updates.CheckAsync();
             };
 
             Closing += (_, e) =>
@@ -132,6 +150,18 @@ namespace Pomona
             };
 
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        }
+
+        private void OpenPage(Uri page)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(page.AbsoluteUri) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception exception)
+            {
+                ShowWarning("Tarayıcı açılamadı:\n" + exception.Message + "\n\n" + page);
+            }
         }
 
         private string? PickReportFile(string fileName)

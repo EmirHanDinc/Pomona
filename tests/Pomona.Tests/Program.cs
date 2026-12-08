@@ -118,6 +118,39 @@ try
     SetupViewModel installed = await Prepare(good, Package(good), true);
     Check("doğru paket kurulur", installed.SoftwareReady && locator.Find().IsComplete);
 
+    // --- Bileşen güncelleme ve geri dönme ---
+    var updater = new RuntimeInstaller(new HttpClient(new Fixed(good)), locator.RuntimeRoot,
+        Package(good) with { Version = "t2" });
+    bool running = true;
+    var components = new ComponentUpdateViewModel(updater, "Pomona paketi", true,
+        () => running, _ => true, new AppLog());
+    Check("güncelleme görünür", components.CanUpdate && !components.CanRollback);
+    await components.UpdateAsync();
+    Check("makine çalışırken güncellenmez", updater.CurrentVersion == "t1");
+    running = false;
+    await components.UpdateAsync();
+    Check("yeni pakete geçilir, eskisi saklanır", updater.CurrentVersion == "t2" && updater.PreviousVersion == "t1");
+    components.Rollback();
+    Check("önceki pakete dönülür", updater.CurrentVersion == "t1" && updater.PreviousVersion == "t2");
+    await components.UpdateAsync();
+    Check("indirilmiş pakete yeniden geçilir", updater.CurrentVersion == "t2");
+    Check("başka kurulumda güncelleme yok",
+        !new ComponentUpdateViewModel(updater, "WSM kurulumu", false, () => false, _ => true, new AppLog()).CanRollback);
+
+    // --- Yeni sürüm denetimi ---
+    string Release(string tag, string page = "https://github.com/EmirHanDinc/Pomona/releases/tag/x") =>
+        "{\"tag_name\":\"" + tag + "\",\"html_url\":\"" + page + "\"}";
+    var installedVersion = new Version(0, 3, 0, 0);
+    Check("yeni sürüm bildirilir", UpdateChecker.Parse(Release("v0.3.1"), installedVersion)?.Version == new Version(0, 3, 1));
+    Check("aynı veya eski sürüm bildirilmez", UpdateChecker.Parse(Release("v0.3.0"), installedVersion) == null &&
+                                              UpdateChecker.Parse(Release("v0.2.9"), installedVersion) == null);
+    Check("yabancı adres açılmaz", UpdateChecker.Parse(Release("v9.0.0", "https://example.invalid/x"), installedVersion) == null);
+    Check("bozuk yanıt yok sayılır", UpdateChecker.Parse("<html>", installedVersion) == null &&
+                                     UpdateChecker.Parse("{}", installedVersion) == null);
+    var updates = new UpdateViewModel(() => Task.FromResult(UpdateChecker.Parse(Release("v1.0.0"), installedVersion)));
+    await updates.CheckAsync();
+    Check("düğme metni", updates.IsAvailable && updates.Text.Contains("1.0.0"));
+
     // --- Hata raporu: kişisel bilgiler gizlenir ---
     var identity = new Identity(@"C:\Users\ayse", "ayse", "EV-PC");
     string clean = ErrorReport.Redact(

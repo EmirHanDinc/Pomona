@@ -16,6 +16,7 @@ namespace Pomona.Services
         public int RescanMinutes { get; init; }
         /// <summary>Kullanıcı uyumluluk sonucunu görüp kuruluma devam etti.</summary>
         public bool CompatibilityAccepted { get; init; }
+        public bool CheckForUpdates { get; init; } = true;
     }
 
     /// <summary>settings.json. Dosya yolu yoksa ayarlar yalnızca bellekte tutulur.</summary>

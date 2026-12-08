@@ -74,7 +74,8 @@ namespace Pomona.ViewModels
             AppLog? log = null,
             Func<Task<HostSpecs>>? probeHost = null,
             Func<int, Task<string?>>? checkWindow = null,
-            ReportOptions? report = null)
+            ReportOptions? report = null,
+            UpdateViewModel? updates = null)
         {
             this.log = log ??= new AppLog();
             this.checkWindow = checkWindow;
@@ -128,6 +129,7 @@ namespace Pomona.ViewModels
                 locations, showWarning, ScanAsync, log);
 
             Logs = new LogsViewModel(log, () => Machines, showWarning, report);
+            Updates = updates ?? new UpdateViewModel();
 
             Host = new SystemViewModel(
                 probeHost ?? (() => HostProbe.ReadAsync(create.VmDirectory, null)),
@@ -186,6 +188,7 @@ namespace Pomona.ViewModels
         public SettingsViewModel Settings { get; }
         public LogsViewModel Logs { get; }
         public SystemViewModel Host { get; }
+        public UpdateViewModel Updates { get; }
 
         public RelayCommand NavigateCommand { get; }
         public RelayCommand OpenDetailsCommand { get; }

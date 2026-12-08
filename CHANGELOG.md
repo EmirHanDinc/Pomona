@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.3.0
+
+- Yeni sürüm çıkınca kenar çubuğunda bildirim; indirme sayfası tarayıcıda açılır (Ayarlar'dan kapatılabilir)
+- Ayarlar'da bileşen güncelleme ve önceki pakete dönme
+- Her gönderimde GitHub üzerinde otomatik derleme ve test
+
 ## 0.2.1
 
 - **Hata Raporu Hazırla** düğmesi (Günlükler ekranı): günlükler ve donanım bilgisi, kullanıcı adı ve klasörleri gizlenmiş tek dosyada
