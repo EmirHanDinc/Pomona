@@ -4,10 +4,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Pomona.Services;
 
 namespace Pomona.ViewModels
 {
+    /// <summary>Hata raporu için dış bağımlılıklar.</summary>
+    public sealed record ReportOptions(Func<string, string?> PickFile, Func<Task<HostSpecs>> Probe, Action<string> Show);
+
     /// <summary>Path boşsa uygulama günlüğü, doluysa bir makinenin günlük dosyası.</summary>
     public sealed record LogSource(string Title, string? Path)
     {
@@ -29,18 +33,24 @@ namespace Pomona.ViewModels
         private string search = "";
         private IReadOnlyList<LogEntry> entries = Array.Empty<LogEntry>();
         private string summary = "";
+        private readonly ReportOptions? report;
+        private bool reporting;
 
         public LogsViewModel(
             AppLog log,
             Func<IEnumerable<VirtualMachineViewModel>> machines,
-            Action<string> showWarning)
+            Action<string> showWarning,
+            ReportOptions? report = null)
         {
+            this.report = report;
             this.log = log;
             this.machines = machines;
             this.showWarning = showWarning;
 
             RefreshCommand = new RelayCommand(_ => Refresh());
             OpenFolderCommand = new RelayCommand(_ => OpenFolder(), _ => FolderPath != null);
+
+            ReportCommand = new RelayCommand(async _ => await ReportAsync(), _ => report != null && !reporting);
 
             // Yeni kayıt arka plan iş parçacığından da gelebilir.
             SynchronizationContext? ui = SynchronizationContext.Current;
@@ -61,6 +71,7 @@ namespace Pomona.ViewModels
 
         public RelayCommand RefreshCommand { get; }
         public RelayCommand OpenFolderCommand { get; }
+        public RelayCommand ReportCommand { get; }
 
         public string[] Levels { get; } = { "Tümü", "Bilgi", "Uyarı", "Hata" };
 
@@ -177,6 +188,68 @@ namespace Pomona.ViewModels
             Summary = error.Length > 0 ? error
                 : Entries.Count == 0 ? "Eşleşen kayıt yok."
                 : $"{Entries.Count} kayıt";
+        }
+
+        /// <summary>Hata kaydına eklenecek dosyayı kullanıcının seçtiği yere yazar.</summary>
+        public async Task ReportAsync()
+        {
+            const string name = "pomona-hata-raporu.txt";
+
+            if (report == null || reporting || report.PickFile(name) is not string target)
+                return;
+
+            reporting = true;
+
+            try
+            {
+                var hardware = new List<string>();
+
+                try
+                {
+                    hardware.AddRange(HostAdvisor.Assess(await report.Probe()).Findings
+                        .Select(f => $"{f.Title}: {f.Value}"));
+                }
+                catch (Exception ex)
+                {
+                    // Donanım okunamasa da günlükler rapora girer.
+                    hardware.Add("Donanım okunamadı: " + ex.Message);
+                }
+
+                Refresh();
+
+                var logs = new List<(string, IEnumerable<LogEntry>)>();
+
+                // Seri konsol günlükleri konuk sisteme aittir; rapora girmez.
+                foreach (LogSource source in Sources.Where(s => s.Path != null &&
+                             !Path.GetFileName(s.Path).Contains("serial", StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        logs.Add((source.Title, AppLog.ReadMachineLog(source.Path!, source.Title)));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        logs.Add((source.Title, new[] { new LogEntry(null, LogLevel.Warning, source.Title, "Okunamadı: " + ex.Message) }));
+                    }
+                }
+
+                File.WriteAllText(target, ErrorReport.Build(
+                    typeof(LogsViewModel).Assembly.GetName().Version?.ToString(3) ?? "?",
+                    Environment.OSVersion.Version.ToString(),
+                    hardware, log.Entries, logs, Identity.Current));
+
+                report.Show("Rapor hazır:\n" + target +
+                            "\n\nHiçbir yere gönderilmedi. Paylaşmadan önce dosyaya bir göz atın.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                showWarning("Rapor yazılamadı:\n" + ex.Message);
+            }
+            finally
+            {
+                reporting = false;
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            }
         }
 
         private void OpenFolder()

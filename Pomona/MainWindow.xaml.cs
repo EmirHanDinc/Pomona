@@ -55,7 +55,11 @@ namespace Pomona
                     components.ReimsCtl, components.QemuSystem),
                 log,
                 () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
-                VmWindow.CheckAsync);
+                VmWindow.CheckAsync,
+                new ReportOptions(
+                    PickReportFile,
+                    () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
+                    ShowInformation));
 
             viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
 
@@ -129,6 +133,21 @@ namespace Pomona
 
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
+
+        private string? PickReportFile(string fileName)
+        {
+            var dialog = new SaveFileDialog
+            {
+                Title = "Hata raporunu kaydet",
+                FileName = fileName,
+                Filter = "Metin dosyası (*.txt)|*.txt"
+            };
+
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        }
+
+        private void ShowInformation(string message) =>
+            MessageBox.Show(this, message, "Pomona", MessageBoxButton.OK, MessageBoxImage.Information);
 
         public void ShowCreatePage() => viewModel.CurrentPage = Page.Create;
 

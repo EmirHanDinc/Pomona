@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Pomona/Pomona.csproj" />
+  <Project Path="tests/Pomona.Tests/Pomona.Tests.csproj" />
 </Solution>

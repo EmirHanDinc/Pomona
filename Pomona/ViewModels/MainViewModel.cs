@@ -73,7 +73,8 @@ namespace Pomona.ViewModels
             SettingsOptions? settings = null,
             AppLog? log = null,
             Func<Task<HostSpecs>>? probeHost = null,
-            Func<int, Task<string?>>? checkWindow = null)
+            Func<int, Task<string?>>? checkWindow = null,
+            ReportOptions? report = null)
         {
             this.log = log ??= new AppLog();
             this.checkWindow = checkWindow;
@@ -126,7 +127,7 @@ namespace Pomona.ViewModels
                     new SettingsStore(), null, _ => pickFolder(), _ => null, "", ""),
                 locations, showWarning, ScanAsync, log);
 
-            Logs = new LogsViewModel(log, () => Machines, showWarning);
+            Logs = new LogsViewModel(log, () => Machines, showWarning, report);
 
             Host = new SystemViewModel(
                 probeHost ?? (() => HostProbe.ReadAsync(create.VmDirectory, null)),

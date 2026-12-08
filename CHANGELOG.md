@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.2.1
+
+- **Hata Raporu Hazırla** düğmesi (Günlükler ekranı): günlükler ve donanım bilgisi, kullanıcı adı ve klasörleri gizlenmiş tek dosyada
+- İlk kurulumda artık reims-vgpu'nun en son paketi değil, denenmiş sürümü (2026-12-07.abc5591) indirilir
+- Otomatik testler depoya eklendi
+
 ## 0.2.0
 
 **VM Manager artık Pomona.**

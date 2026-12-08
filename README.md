@@ -84,12 +84,11 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
 
 **Başka bir hata.** [Kayıt açarken](https://github.com/EmirHanDinc/Pomona/issues) şunları ekleyin:
 
-- Windows sürümü, işlemci, bellek ve ekran kartı,
 - ne yaparken ne olduğu, mümkünse ekran görüntüsü,
-- `%LOCALAPPDATA%\Pomona\logs\app.log` dosyası (0.1.x sürümünden yükselttiyseniz `%LOCALAPPDATA%\VMManager\logs\app.log`).
+- **Günlükler → Hata Raporu Hazırla** ile oluşturduğunuz dosya.
 
 > [!IMPORTANT]
-> Günlük dosyasında Windows kullanıcı adınızı içeren klasör yolları bulunur. Paylaşmadan önce bunları silin.
+> Rapor hiçbir yere kendiliğinden gönderilmez. Kullanıcı adınız, klasörünüz ve bilgisayar adınız gizlenir; yine de paylaşmadan önce dosyaya bir göz atın.
 
 ## 🛠️ Kaynaktan derleme
 
@@ -103,6 +102,12 @@ Kurulum dosyasını üretmek için [Inno Setup 6](https://jrsoftware.org/isinfo.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
+```
+
+Testler (gerçek sanal makinelere ve ağa dokunmaz):
+
+```powershell
+dotnet run --project tests/Pomona.Tests
 ```
 
 ## 🧩 Nasıl çalışıyor?

@@ -5,7 +5,6 @@ using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -16,24 +15,37 @@ namespace Pomona.Services
     /// <summary>
     /// reims-vgpu projesinin yayımladığı resmî Windows paketini (reims-ctl, reims-util, QEMU)
     /// indirir, SHA-256 özetini doğrular ve programın kendi klasörüne açar.
+    /// En son sürüm değil, denenmiş sürüm kurulur: projedeki yeni bir yayın Pomona'yı habersiz bozamaz.
     /// Başka kurulumlara ve sanal makinelere dokunmaz.
     /// </summary>
     public class RuntimeInstaller
     {
         public const string ProjectPage = "https://github.com/steelbrain/reims-vgpu";
-        private const string LatestRelease = "https://api.github.com/repos/steelbrain/reims-vgpu/releases/latest";
-        private const string DownloadPrefix = ProjectPage + "/releases/download/";
-        private const string PackageSuffix = "-windows-x86_64.zip";
         private const string CurrentFile = "current.txt";
 
         private readonly HttpClient http;
         private readonly string root;
 
-        public RuntimeInstaller(HttpClient http, string root)
+        /// <summary>
+        /// Bu bilgisayarda macOS'u kurtarma ekranına kadar açan paket. Yükseltirken adres, boyut ve
+        /// özet birlikte yayın sayfasından alınır ve paket yeniden denenir.
+        /// </summary>
+        public static readonly RuntimePackage Tested = new(
+            "2026-12-07.abc5591",
+            "reims-vgpu-2026-12-07.abc5591-windows-x86_64.zip",
+            new Uri(ProjectPage + "/releases/download/2026-12-07.abc5591/reims-vgpu-2026-12-07.abc5591-windows-x86_64.zip"),
+            356_042_276,
+            "faf68f83c25261860ee0475a2390127103f7c1293e7c27d6f86a7c8fe2c42b72");
+
+        public RuntimeInstaller(HttpClient http, string root, RuntimePackage? package = null)
         {
             this.http = http;
             this.root = root;
+            Package = package ?? Tested;
         }
+
+        /// <summary>Kurulacak paket.</summary>
+        public RuntimePackage Package { get; }
 
         /// <summary>Etkin paket klasörü; kurulu değilse var olmayan bir yol.</summary>
         public static string CurrentDirectory(string root)
@@ -51,57 +63,6 @@ namespace Pomona.Services
             }
 
             return Path.Combine(root, name);
-        }
-
-        public async Task<RuntimePackage> GetLatestAsync(CancellationToken cancellation)
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, LatestRelease);
-            request.Headers.TryAddWithoutValidation("User-Agent", "setup-client");
-            request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
-
-            using HttpResponseMessage response = await http.SendAsync(request, cancellation);
-            response.EnsureSuccessStatusCode();
-
-            return Parse(await response.Content.ReadAsStringAsync(cancellation));
-        }
-
-        public static RuntimePackage Parse(string json)
-        {
-            using JsonDocument document = JsonDocument.Parse(json);
-            JsonElement release = document.RootElement;
-            string version = release.GetProperty("tag_name").GetString() ?? "";
-
-            foreach (JsonElement asset in release.GetProperty("assets").EnumerateArray())
-            {
-                string name = asset.GetProperty("name").GetString() ?? "";
-
-                if (!name.EndsWith(PackageSuffix, StringComparison.Ordinal))
-                    continue;
-
-                string url = asset.GetProperty("browser_download_url").GetString() ?? "";
-                string digest = asset.TryGetProperty("digest", out JsonElement value)
-                    ? value.GetString() ?? ""
-                    : "";
-
-                // Doğrulanamayan veya beklenen yerden gelmeyen dosya kurulmaz.
-                if (!url.StartsWith(DownloadPrefix, StringComparison.Ordinal))
-                    throw new InvalidDataException("Paket adresi beklenen proje sayfasında değil.");
-
-                if (!digest.StartsWith("sha256:", StringComparison.Ordinal) || digest.Length != 7 + 64)
-                    throw new InvalidDataException("Paketin SHA-256 özeti yayımlanmamış; doğrulanamayan dosya kurulmaz.");
-
-                if (version.Length == 0 || version is "." or ".." ||
-                    version.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
-                    name != Path.GetFileName(name))
-                {
-                    throw new InvalidDataException("Paket sürümü veya adı geçersiz.");
-                }
-
-                return new RuntimePackage(
-                    version, name, new Uri(url), asset.GetProperty("size").GetInt64(), digest[7..]);
-            }
-
-            throw new InvalidDataException("Son sürümde Windows paketi bulunamadı.");
         }
 
         public async Task InstallAsync(

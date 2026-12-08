@@ -4,11 +4,16 @@
              Focusable="False">
     <!-- DataContext: LogsViewModel -->
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <TextBlock Text="Günlükler" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="Uygulama işlemleri ve sanal makinelerin günlük dosyaları. En yeni kayıt üsttedir."
-                       Style="{StaticResource PageSubtitle}"/>
-        </StackPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Hata Raporu Hazırla"
+                    ToolTip="Günlükleri ve donanım bilgisini, kullanıcı adınız gizlenmiş tek bir dosyaya yazar"
+                    Command="{Binding ReportCommand}"/>
+            <StackPanel>
+                <TextBlock Text="Günlükler" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="Uygulama işlemleri ve sanal makinelerin günlük dosyaları. En yeni kayıt üsttedir."
+                           Style="{StaticResource PageSubtitle}"/>
+            </StackPanel>
+        </DockPanel>
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <Button DockPanel.Dock="Right" Content="Klasörü Aç" Margin="9,0,0,0" Command="{Binding OpenFolderCommand}"/>

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -238,8 +237,7 @@ namespace Pomona.ViewModels
 
                 if (software)
                 {
-                    Status = "Son sürüm sorgulanıyor…";
-                    package = await options.Installer.GetLatestAsync(cancellation.Token);
+                    package = options.Installer.Package;
 
                     steps.Add($"• {RuntimeInstaller.ProjectPage} projesinden {package.FileName} " +
                               $"({package.Size >> 20} MB) indirilip kurulacak (reims-ctl, reims-util, QEMU)");
@@ -272,8 +270,7 @@ namespace Pomona.ViewModels
             }
             catch (Exception exception) when (
                 exception is HttpRequestException or IOException or InvalidDataException or
-                    UnauthorizedAccessException or JsonException or KeyNotFoundException or
-                    InvalidOperationException or OperationCanceledException)
+                    UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
             {
                 results.Add($"Kurulum başarısız: {exception.Message}");
             }
