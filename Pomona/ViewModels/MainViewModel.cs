@@ -1,0 +1,778 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Pomona.Models;
+using Pomona.Services;
+
+namespace Pomona.ViewModels
+{
+    public enum Page
+    {
+        Overview,
+        Machines,
+        Details,
+        Create,
+        Settings,
+        Logs,
+        System
+    }
+
+    /// <summary>Yeni Makine ekranının dış bağımlılıkları.</summary>
+    public sealed record CreateOptions(
+        string VmDirectory,
+        IReadOnlyList<string> InstallerDirectories,
+        Func<string, HostInfo> ReadHost,
+        Func<string?> PickInstaller,
+        bool CustomVmDirectory = false);
+
+    public class MainViewModel : ViewModelBase
+    {
+        private readonly ScanLocationStore locations;
+        private readonly VmScanner scanner;
+        private readonly IVmBackend backend;
+        private readonly Func<string?> pickFolder;
+        private readonly Action<string> showWarning;
+        private readonly Func<string, bool> confirm;
+        private readonly Func<HostInfo> readHost;
+        private readonly AppLog log;
+        private readonly Func<int, Task<string?>>? checkWindow;
+        private string lastScanSummary = "";
+
+        // Anahtar klasör yolu: yeniden tarama süren işlemi kaybettirmez.
+        private readonly Dictionary<string, VmOperation> operations =
+            new(StringComparer.OrdinalIgnoreCase);
+
+        private StatusQueryResult? lastStatus;
+        private Task? statusRefresh;
+        private bool isScanning;
+        private bool rescanRequested;
+
+        private Page currentPage = Page.Overview;
+        private VirtualMachineViewModel? selectedMachine;
+        private string scanStatus = "Henüz tarama yapılmadı.";
+        private string? scanErrors;
+        private int totalCount;
+        private string totalMemory = "0 GB";
+        private string runningCount = "—";
+        private string stoppedCount = "—";
+        private string infrastructureStatus = "Altyapı durumu henüz doğrulanmadı";
+        private bool infrastructureOk;
+
+        public MainViewModel(
+            ScanLocationStore locations,
+            VmScanner scanner,
+            IVmBackend backend,
+            Func<string?> pickFolder,
+            Action<string> showWarning,
+            Func<string, bool> confirm,
+            CreateOptions create,
+            ManageOptions? manage = null,
+            SettingsOptions? settings = null,
+            AppLog? log = null,
+            Func<Task<HostSpecs>>? probeHost = null,
+            Func<int, Task<string?>>? checkWindow = null)
+        {
+            this.log = log ??= new AppLog();
+            this.checkWindow = checkWindow;
+            backend = new LoggingBackend(backend, log);
+
+            // Kullanıcıya gösterilen her uyarı günlüğe de yazılır.
+            Action<string> show = showWarning;
+            showWarning = message =>
+            {
+                log.Warn("Uyarı", message);
+                show(message);
+            };
+
+            this.locations = locations;
+            this.scanner = scanner;
+            this.backend = backend;
+            this.pickFolder = pickFolder;
+            this.showWarning = showWarning;
+            this.confirm = confirm;
+            readHost = () => create.ReadHost(create.VmDirectory);
+
+            Details = new DetailsViewModel(showWarning);
+
+            Create = new CreateMachineViewModel(
+                backend,
+                create.VmDirectory,
+                create.InstallerDirectories,
+                create.ReadHost,
+                create.PickInstaller,
+                showWarning,
+                confirm,
+                KnownNames,
+                MachineCreatedAsync,
+                create.CustomVmDirectory);
+
+            Manage = new ManageViewModel(
+                backend,
+                manage ?? new ManageOptions("", _ => null),
+                create.VmDirectory,
+                create.PickInstaller,
+                showWarning,
+                confirm,
+                KnownNames,
+                () => Machines,
+                RunManagedAsync,
+                ScanAsync);
+
+            Settings = new SettingsViewModel(
+                settings ?? new SettingsOptions(
+                    new SettingsStore(), null, _ => pickFolder(), _ => null, "", ""),
+                locations, showWarning, ScanAsync, log);
+
+            Logs = new LogsViewModel(log, () => Machines, showWarning);
+
+            Host = new SystemViewModel(
+                probeHost ?? (() => HostProbe.ReadAsync(create.VmDirectory, null)),
+                suggestion =>
+                {
+                    CurrentPage = Page.Create;
+                    Create.Apply(suggestion);
+                },
+                log);
+
+            StartCommand = MachineCommand(StartAsync, m => m.CanStart);
+            ShutdownCommand = MachineCommand(ShutdownAsync, m => m.CanStop);
+            RestartCommand = MachineCommand(RestartAsync, m => m.CanStop);
+            ForceStopCommand = MachineCommand(ForceStopAsync, m => m.CanForceStop);
+
+            CancelWaitCommand = new RelayCommand(p =>
+            {
+                if (p is VirtualMachineViewModel machine &&
+                    operations.TryGetValue(machine.FolderPath, out VmOperation? operation) &&
+                    operation.IsWaitingForShutdown)
+                {
+                    End(machine.FolderPath, operation);
+                    operation.Cancellation.Cancel();
+                }
+            });
+
+            NavigateCommand = new RelayCommand(p =>
+            {
+                if (p is Page page)
+                    CurrentPage = page;
+            });
+
+            OpenDetailsCommand = new RelayCommand(p =>
+            {
+                if (p is VirtualMachineViewModel machine)
+                {
+                    // Aynı makine yeniden açılırsa dosyalar tekrar okunur.
+                    if (SelectedMachine == machine)
+                        _ = Details.Show(machine);
+                    else
+                        SelectedMachine = machine;
+
+                    Details.Sample();
+                    CurrentPage = Page.Details;
+                }
+            });
+
+            ScanCommand = new RelayCommand(_ => _ = ScanAsync(), _ => !isScanning);
+            AddLocationCommand = new RelayCommand(_ => AddLocation());
+        }
+
+        public ObservableCollection<VirtualMachineViewModel> Machines { get; } = new();
+        public CreateMachineViewModel Create { get; }
+        public DetailsViewModel Details { get; }
+        public ManageViewModel Manage { get; }
+        public SettingsViewModel Settings { get; }
+        public LogsViewModel Logs { get; }
+        public SystemViewModel Host { get; }
+
+        public RelayCommand NavigateCommand { get; }
+        public RelayCommand OpenDetailsCommand { get; }
+        public RelayCommand ScanCommand { get; }
+        public RelayCommand AddLocationCommand { get; }
+        public RelayCommand StartCommand { get; }
+        public RelayCommand ShutdownCommand { get; }
+        public RelayCommand RestartCommand { get; }
+        public RelayCommand ForceStopCommand { get; }
+        public RelayCommand CancelWaitCommand { get; }
+
+        public Page CurrentPage
+        {
+            get => currentPage;
+            set
+            {
+                if (!Set(ref currentPage, value))
+                    return;
+
+                if (value == Page.Create)
+                    Create.RefreshHost();
+                else if (value == Page.Settings)
+                    Settings.Refresh();
+                else if (value == Page.Logs)
+                    Logs.Refresh();
+                else if (value == Page.System)
+                    _ = Host.RefreshAsync();
+            }
+        }
+
+        public VirtualMachineViewModel? SelectedMachine
+        {
+            get => selectedMachine;
+            private set
+            {
+                if (Set(ref selectedMachine, value))
+                {
+                    _ = Details.Show(value);
+                    Manage.Show(value);
+                }
+            }
+        }
+
+        public string ScanStatus
+        {
+            get => scanStatus;
+            private set => Set(ref scanStatus, value);
+        }
+
+        public string? ScanErrors
+        {
+            get => scanErrors;
+            private set => Set(ref scanErrors, value);
+        }
+
+        public int TotalCount
+        {
+            get => totalCount;
+            private set => Set(ref totalCount, value);
+        }
+
+        public string TotalMemory
+        {
+            get => totalMemory;
+            private set => Set(ref totalMemory, value);
+        }
+
+        public string RunningCount
+        {
+            get => runningCount;
+            private set => Set(ref runningCount, value);
+        }
+
+        public string StoppedCount
+        {
+            get => stoppedCount;
+            private set => Set(ref stoppedCount, value);
+        }
+
+        public string InfrastructureStatus
+        {
+            get => infrastructureStatus;
+            private set => Set(ref infrastructureStatus, value);
+        }
+
+        public bool InfrastructureOk
+        {
+            get => infrastructureOk;
+            private set => Set(ref infrastructureOk, value);
+        }
+
+        public async Task InitializeAsync(bool scan = true)
+        {
+            try
+            {
+                locations.Load();
+            }
+            catch (Exception ex)
+            {
+                showWarning("Kayıtlı konumlar yüklenemedi:\n" + ex.Message);
+            }
+
+            if (scan)
+                await ScanAsync();
+            else
+                ScanStatus = "Otomatik tarama kapalı. Makineleri görmek için Tara'ya basın.";
+        }
+
+        public async Task ScanAsync()
+        {
+            // Tarama sürerken gelen istek, bitince bir tur daha olarak çalışır.
+            if (isScanning)
+            {
+                rescanRequested = true;
+                return;
+            }
+
+            isScanning = true;
+
+            try
+            {
+                do
+                {
+                    rescanRequested = false;
+                    ScanStatus = "Taranıyor…";
+
+                    string[] snapshot = locations.Locations.ToArray();
+                    ScanResult result = await Task.Run(() => scanner.Scan(snapshot));
+
+                    Show(result);
+                }
+                while (rescanRequested);
+
+                await RefreshStatesAsync();
+            }
+            catch (Exception ex)
+            {
+                ScanStatus = "Tarama başarısız oldu.";
+                showWarning("Tarama sırasında hata oluştu:\n" + ex.Message);
+            }
+            finally
+            {
+                isScanning = false;
+                System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        /// <summary>Çalışma durumunu yeniler. Aynı anda tek sorgu çalışır.</summary>
+        public Task RefreshStatesAsync()
+        {
+            if (statusRefresh is { IsCompleted: false })
+                return statusRefresh;
+
+            return statusRefresh = QueryStatesAsync();
+        }
+
+        private async Task QueryStatesAsync()
+        {
+            try
+            {
+                lastStatus = await backend.GetStatesAsync();
+            }
+            catch (Exception ex)
+            {
+                lastStatus = new StatusQueryResult(
+                    new Dictionary<string, VmRuntimeStatus>(), ex.Message);
+            }
+
+            ApplyStates();
+        }
+
+        private void Show(ScanResult result)
+        {
+            string? selectedPath = SelectedMachine?.FolderPath;
+
+            Machines.Clear();
+
+            foreach (VirtualMachine vm in result.Machines)
+                Machines.Add(new VirtualMachineViewModel(vm));
+
+            ApplyStates();
+
+            if (selectedPath != null)
+            {
+                SelectedMachine = Machines.FirstOrDefault(m =>
+                    m.FolderPath.Equals(selectedPath, StringComparison.OrdinalIgnoreCase));
+
+                if (SelectedMachine == null && CurrentPage == Page.Details)
+                    CurrentPage = Page.Machines;
+            }
+
+            TotalCount = Machines.Count;
+            TotalMemory = $"{Machines.Sum(m => (long)m.Model.MemoryMiB) / 1024.0:0.#} GB";
+
+            ScanStatus = result.Errors.Count == 0
+                ? $"{Machines.Count} sanal makine bulundu"
+                : $"{Machines.Count} sanal makine bulundu · {result.Errors.Count} okuma sorunu (ayrıntı için üzerine gelin)";
+
+            ScanErrors = result.Errors.Count == 0
+                ? null
+                : string.Join(Environment.NewLine, result.Errors);
+
+            // Düzenli taramada yalnızca değişiklik yazılır.
+            string summary = ScanStatus + ScanErrors;
+
+            if (summary != lastScanSummary)
+            {
+                lastScanSummary = summary;
+                log.Info("Tarama", ScanStatus);
+
+                foreach (string error in result.Errors)
+                    log.Warn("Tarama", error);
+            }
+        }
+
+        private void ApplyStates()
+        {
+            // Sorgu başarısızsa eski durum gösterilmez; her şey "Bilinmiyor" olur.
+            bool ok = lastStatus is { Error: null };
+
+            foreach (VirtualMachineViewModel machine in Machines)
+            {
+                VmRuntimeStatus? status = null;
+
+                if (ok)
+                    lastStatus!.ByDirectory.TryGetValue(machine.FolderPath, out status);
+
+                machine.Apply(status);
+                machine.SetOperation(operations.GetValueOrDefault(machine.FolderPath));
+            }
+
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+            Details.Sample();
+
+            RunningCount = ok
+                ? Machines.Count(m => m.State == VmState.Running).ToString()
+                : "—";
+
+            StoppedCount = ok
+                ? Machines.Count(m => m.State == VmState.Stopped).ToString()
+                : "—";
+
+            if (lastStatus != null)
+            {
+                InfrastructureOk = ok;
+                InfrastructureStatus = ok
+                    ? "reims-ctl bağlantısı çalışıyor"
+                    : lastStatus.Error!;
+            }
+        }
+
+        // YENİ MAKİNE
+
+        private IEnumerable<string> KnownNames() =>
+            (lastStatus?.ByDirectory.Values.Select(s => s.Name) ?? Enumerable.Empty<string>())
+                .Concat(Machines.Select(m => m.Name));
+
+        private Task MachineCreatedAsync() => ScanAsync();
+
+        // Yönetim işlemi sürerken makine kilitlidir: başlatma düğmeleri kapanır.
+        private async Task<bool> RunManagedAsync(
+            VirtualMachineViewModel machine, string text, bool mustBeStopped,
+            Func<string, Task<bool>> action)
+        {
+            string path = machine.FolderPath;
+
+            if (operations.ContainsKey(path))
+                return false;
+
+            var operation = new VmOperation(text);
+            Begin(path, operation);
+            log.Info(machine.Name, text);
+
+            try
+            {
+                await FreshStatusAsync();
+
+                VmRuntimeStatus? status = CurrentState(path);
+
+                if (status == null || (mustBeStopped && status.State != VmState.Stopped))
+                {
+                    showWarning(
+                        $"{machine.Name}: işlem yapılmadı. Makinenin durduğu doğrulanamadı.");
+                    return false;
+                }
+
+                bool done = await action(status.Name);
+                log.Info(machine.Name, done ? text + " tamamlandı." : text + " yapılmadı.");
+                return done;
+            }
+            finally
+            {
+                End(path, operation);
+            }
+        }
+
+        // MAKİNE İŞLEMLERİ
+
+        private RelayCommand MachineCommand(
+            Func<VirtualMachineViewModel, Task> action,
+            Func<VirtualMachineViewModel, bool> allowed) =>
+            new(
+                async p =>
+                {
+                    if (p is not VirtualMachineViewModel machine || !allowed(machine))
+                        return;
+
+                    try
+                    {
+                        await action(machine);
+                    }
+                    catch (Exception ex)
+                    {
+                        showWarning($"{machine.Name}: işlem başarısız oldu.\n{ex.Message}");
+                    }
+                },
+                p => p is VirtualMachineViewModel machine && allowed(machine));
+
+        private async Task StartAsync(VirtualMachineViewModel machine)
+        {
+            double free = readHost().FreeMemoryGiB;
+            double needed = machine.Model.MemoryMiB / 1024.0;
+
+            if (free > 0 && needed > free && !confirm(
+                $"\"{machine.Name}\" {needed:0.#} GB bellek istiyor, şu an boş olan {free:0.#} GB.\n\n" +
+                "Başlatma başarısız olabilir veya bilgisayar ve çalışan diğer makineler " +
+                "yavaşlayabilir. Yine de başlatılsın mı?"))
+            {
+                return;
+            }
+
+            var operation = new VmOperation("Başlatılıyor…");
+            Begin(machine.FolderPath, operation);
+
+            try
+            {
+                await StartCoreAsync(machine.FolderPath, machine.Name, operation);
+            }
+            finally
+            {
+                End(machine.FolderPath, operation);
+            }
+        }
+
+        private async Task ShutdownAsync(VirtualMachineViewModel machine)
+        {
+            if (!confirm(
+                $"\"{machine.Name}\" makinesine kapatma isteği gönderilsin mi?\n\n" +
+                "Güç kesilmez; misafir sistem kapanana kadar beklenir. " +
+                "Misafir ekranında onay vermeniz gerekebilir."))
+            {
+                return;
+            }
+
+            var operation = new VmOperation("Kapatma isteği gönderiliyor…");
+            Begin(machine.FolderPath, operation);
+
+            try
+            {
+                await ShutdownCoreAsync(machine.FolderPath, machine.Name, operation);
+            }
+            finally
+            {
+                End(machine.FolderPath, operation);
+            }
+        }
+
+        private async Task RestartAsync(VirtualMachineViewModel machine)
+        {
+            if (!confirm(
+                $"\"{machine.Name}\" yeniden başlatılsın mı?\n\n" +
+                "Önce misafir sistemin kapanması beklenir, sonra makine tekrar açılır."))
+            {
+                return;
+            }
+
+            var operation = new VmOperation("Yeniden başlatma: kapatılıyor…");
+            Begin(machine.FolderPath, operation);
+
+            try
+            {
+                if (await ShutdownCoreAsync(machine.FolderPath, machine.Name, operation))
+                {
+                    operation.Text = "Yeniden başlatma: açılıyor…";
+                    Begin(machine.FolderPath, operation);
+                    await StartCoreAsync(machine.FolderPath, machine.Name, operation);
+                }
+            }
+            finally
+            {
+                End(machine.FolderPath, operation);
+            }
+        }
+
+        private async Task ForceStopAsync(VirtualMachineViewModel machine)
+        {
+            if (!confirm(
+                $"\"{machine.Name}\" makinesinin GÜCÜ KESİLSİN mi?\n\n" +
+                "Bu, fişi çekmek gibidir: kaydedilmemiş veriler kaybolur ve " +
+                "misafir diskteki dosya sistemi bozulabilir. Kurulum sürüyorsa " +
+                "yarıda kalır."))
+            {
+                return;
+            }
+
+            // Onay penceresi açıkken durum değişmiş olabilir.
+            string path = machine.FolderPath;
+            VmOperation? waiting = operations.GetValueOrDefault(path);
+
+            if (waiting is { IsWaitingForShutdown: false })
+                return;
+
+            var operation = new VmOperation("Güç kesiliyor…");
+            Begin(path, operation);
+            waiting?.Cancellation.Cancel();
+
+            try
+            {
+                VmRuntimeStatus? status = await RequireStateAsync(path, machine.Name, VmState.Running);
+
+                if (status == null)
+                    return;
+
+                CommandResult result = await backend.RunAsync(
+                    VmAction.ForceStop, status.Name, CancellationToken.None);
+
+                if (!result.Success)
+                    showWarning($"{machine.Name} kapatılamadı.\n\n{result.Error}");
+
+                await FreshStatusAsync();
+            }
+            finally
+            {
+                End(path, operation);
+            }
+        }
+
+        private async Task StartCoreAsync(string path, string name, VmOperation operation)
+        {
+            VmRuntimeStatus? status = await RequireStateAsync(path, name, VmState.Stopped);
+
+            if (status == null)
+                return;
+
+            CommandResult result = await backend.RunAsync(
+                VmAction.Start, status.Name, CancellationToken.None);
+
+            await FreshStatusAsync();
+
+            if (!result.Success)
+            {
+                showWarning($"{name} başlatılamadı.\n\n{result.Error}");
+            }
+            else if (CurrentState(path)?.State != VmState.Running)
+            {
+                showWarning(
+                    $"{name}: başlatma komutu tamamlandı ama makine çalışıyor görünmüyor.\n\n" +
+                    $"Ayrıntı için: reims-ctl logs {status.Name}");
+            }
+            else if (checkWindow != null && CurrentState(path)?.Pid is int pid)
+            {
+                // Başlatma işlemi pencere denetimini beklemez.
+                _ = ReportWindowAsync(name, pid);
+            }
+        }
+
+        private async Task ReportWindowAsync(string name, int pid)
+        {
+            if (await checkWindow!(pid) is string problem)
+                showWarning($"{name}: {problem}");
+        }
+
+        /// <returns>Makinenin durduğu doğrulandıysa true.</returns>
+        private async Task<bool> ShutdownCoreAsync(string path, string name, VmOperation operation)
+        {
+            VmRuntimeStatus? status = await RequireStateAsync(path, name, VmState.Running);
+
+            if (status == null)
+                return false;
+
+            CancellationToken cancellation = operation.Cancellation.Token;
+
+            if (cancellation.IsCancellationRequested)
+                return false;
+
+            operation.IsWaitingForShutdown = true;
+            operation.Text = "Misafirin kapanması bekleniyor…";
+            Begin(path, operation);
+
+            CommandResult result;
+
+            try
+            {
+                result = await backend.RunAsync(VmAction.Shutdown, status.Name, cancellation);
+            }
+            catch (OperationCanceledException)
+            {
+                // Kullanıcı beklemeyi bıraktı veya güç kesmeyi seçti.
+                return false;
+            }
+            finally
+            {
+                operation.IsWaitingForShutdown = false;
+            }
+
+            await FreshStatusAsync();
+
+            if (cancellation.IsCancellationRequested)
+                return false;
+
+            if (!result.Success)
+            {
+                showWarning($"{name} kapatılamadı.\n\n{result.Error}");
+                return false;
+            }
+
+            return CurrentState(path)?.State == VmState.Stopped;
+        }
+
+        // İşlemden hemen önce durum yeniden sorgulanır.
+        private async Task<VmRuntimeStatus?> RequireStateAsync(
+            string path, string name, VmState required)
+        {
+            await FreshStatusAsync();
+
+            VmRuntimeStatus? status = CurrentState(path);
+
+            if (status?.State == required)
+                return status;
+
+            showWarning(
+                $"{name}: işlem yapılmadı. Makine beklenen durumda değil veya " +
+                "durumu doğrulanamadı." +
+                (lastStatus?.Error is string error ? "\n\n" + error : ""));
+
+            return null;
+        }
+
+        private async Task FreshStatusAsync()
+        {
+            // Önceden başlamış sorgu eski bilgi taşıyabilir; bitince yenisini al.
+            if (statusRefresh is { IsCompleted: false } running)
+                await running;
+
+            await RefreshStatesAsync();
+        }
+
+        private VmRuntimeStatus? CurrentState(string path) =>
+            lastStatus is { Error: null } &&
+            lastStatus.ByDirectory.TryGetValue(path, out VmRuntimeStatus? status)
+                ? status
+                : null;
+
+        private void Begin(string path, VmOperation operation)
+        {
+            operations[path] = operation;
+            ApplyStates();
+        }
+
+        private void End(string path, VmOperation operation)
+        {
+            // Yerini başka bir işlem aldıysa ona dokunma.
+            if (operations.GetValueOrDefault(path) == operation)
+            {
+                operations.Remove(path);
+                ApplyStates();
+            }
+        }
+
+        private void AddLocation()
+        {
+            string? folder = pickFolder();
+
+            if (folder == null)
+                return;
+
+            locations.Add(folder);
+
+            try
+            {
+                locations.Save();
+            }
+            catch (Exception ex)
+            {
+                showWarning("Konumlar kaydedilemedi:\n" + ex.Message);
+            }
+
+            _ = ScanAsync();
+        }
+    }
+}

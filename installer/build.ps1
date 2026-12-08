@@ -1,9 +1,9 @@
-# dist\VMManager-Setup-<surum>.exe dosyasini uretir.
+# dist\Pomona-Setup-<surum>.exe dosyasini uretir.
 # .NET calisma zamani pakete dahildir; hedef bilgisayara .NET kurmak gerekmez.
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path $PSScriptRoot -Parent
-$project = Join-Path $root 'VMManager\VMManager.csproj'
+$project = Join-Path $root 'Pomona\Pomona.csproj'
 $publish = Join-Path $root 'dist\publish'
 
 $iscc = @(
@@ -21,8 +21,8 @@ dotnet publish $project -c Release -r win-x64 --self-contained true -p:DebugType
 if ($LASTEXITCODE -ne 0) { throw 'Yayin derlemesi basarisiz.' }
 
 $version = ([xml](Get-Content $project)).Project.PropertyGroup.Version
-& $iscc "/DAppVersion=$version" /Q (Join-Path $PSScriptRoot 'VMManager.iss')
+& $iscc "/DAppVersion=$version" /Q (Join-Path $PSScriptRoot 'Pomona.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Setup derlemesi basarisiz.' }
 
-Get-Item (Join-Path $root "dist\VMManager-Setup-$version.exe") |
+Get-Item (Join-Path $root "dist\Pomona-Setup-$version.exe") |
     Select-Object FullName, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }

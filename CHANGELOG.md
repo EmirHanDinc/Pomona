@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 0.2.0
+
+**VM Manager artık Pomona.**
+
+- Yeni ad, logo ve program simgesi
+- 0.1.x kurulumunun üzerine kurulabilir; ayarlar, günlükler, indirilen bileşenler ve sanal makineler korunur
+
 ## 0.1.2
 
 İlk herkese açık sürüm.

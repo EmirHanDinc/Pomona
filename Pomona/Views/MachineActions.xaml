@@ -1,0 +1,112 @@
+﻿<UserControl x:Class="Pomona.Views.MachineActions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+    <!-- DataContext: VirtualMachineViewModel. Tag="compact": yalnızca simge ve ayrıntı düğmesi. -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+
+        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Padding" Value="11,7"/>
+            <Setter Property="MinWidth" Value="38"/>
+        </Style>
+
+        <Style x:Key="ActionLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="8,0,0,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                             Value="compact">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <DockPanel LastChildFill="False">
+            <Button DockPanel.Dock="Right" Margin="0" CommandParameter="{Binding}" ToolTip="Ayrıntılar ve ayarlar"
+                    Command="{Binding DataContext.OpenDetailsCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Setter Property="Padding" Value="11,7"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                         Value="compact">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <TextBlock Text="&#xE713;" Style="{StaticResource Icon}"/>
+            </Button>
+
+            <Button CommandParameter="{Binding}" ToolTip="Makineyi başlat" MinWidth="112"
+                    Command="{Binding DataContext.StartCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                        <Setter Property="Margin" Value="0,0,8,0"/>
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding State}" Value="Running">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE768;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Başlat"/>
+                </StackPanel>
+            </Button>
+            <Button CommandParameter="{Binding}" ToolTip="Misafirden kapanmasını ister; güç kesmez" MinWidth="112"
+                    Command="{Binding DataContext.ShutdownCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Margin" Value="0,0,8,0"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding State}" Value="Running">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE71A;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                    <TextBlock Text="Durdur"/>
+                </StackPanel>
+            </Button>
+            <Button CommandParameter="{Binding}" ToolTip="Yeniden başlat"
+                    Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72C;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="Yeniden Başlat" Style="{StaticResource ActionLabel}"/>
+                </StackPanel>
+            </Button>
+            <Button CommandParameter="{Binding}" ToolTip="Zorla kapat: gücü hemen keser (onay ister)"
+                    Command="{Binding DataContext.ForceStopCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                    Foreground="{DynamicResource Danger}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE7E8;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="Zorla Kapat" Style="{StaticResource ActionLabel}"/>
+                </StackPanel>
+            </Button>
+        </DockPanel>
+
+        <StackPanel Visibility="{Binding IsBusy, Converter={StaticResource Visible}}" Margin="0,10,0,0">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Beklemeyi bırak" CommandParameter="{Binding}"
+                        Margin="8,0,0,0" Padding="9,3" MinHeight="26" FontSize="11"
+                        Visibility="{Binding CanCancelWait, Converter={StaticResource Visible}}"
+                        ToolTip="Makineye dokunmaz; yalnızca beklemeyi sonlandırır"
+                        Command="{Binding DataContext.CancelWaitCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                <TextBlock Text="{Binding OperationText}" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{DynamicResource AccentSoft}" TextWrapping="Wrap"/>
+            </DockPanel>
+            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,6,0,0" BorderThickness="0"
+                         Background="{DynamicResource Inset}" Foreground="{DynamicResource Accent}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

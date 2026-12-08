@@ -1,0 +1,146 @@
+﻿<UserControl x:Class="Pomona.Views.DetailsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Pomona.Views"
+             xmlns:vm="clr-namespace:Pomona.ViewModels"
+             Focusable="False">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+        <!-- Kaydırma çubuklarının kesiştiği köşe varsayılan olarak beyazdır. -->
+        <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="Transparent"/>
+    </UserControl.Resources>
+
+    <!-- DataContext: MainViewModel -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Button Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Page.Machines}"
+                HorizontalAlignment="Left" Margin="0,0,0,16">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72B;" Style="{StaticResource Icon}" Margin="0,0,8,0"/>
+                <TextBlock Text="Sanal Makineler"/>
+            </StackPanel>
+        </Button>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      DataContext="{Binding SelectedMachine}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,18">
+                    <views:StatusBadge DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Makine ayrıntıları ve yönetimi"
+                                   Style="{StaticResource PageSubtitle}"/>
+                    </StackPanel>
+                </DockPanel>
+
+                <views:MachineActions Margin="0,0,0,14"/>
+
+                <Border HorizontalAlignment="Left" CornerRadius="10" Padding="3" Margin="0,4,0,16"
+                        Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="InfoTab" GroupName="DetailTabs" Content="Bilgiler"
+                                     Style="{StaticResource SegmentTab}" IsChecked="True"/>
+                        <RadioButton x:Name="ManageTab" GroupName="DetailTabs" Content="Yönetim"
+                                     Style="{StaticResource SegmentTab}"/>
+                    </StackPanel>
+                </Border>
+
+                <views:ManageView DataContext="{Binding DataContext.Manage, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                  Visibility="{Binding IsChecked, ElementName=ManageTab, Converter={StaticResource Visible}}"/>
+
+                <!-- Buradan aşağısı DetailsViewModel'e bağlıdır. -->
+                <StackPanel Visibility="{Binding IsChecked, ElementName=InfoTab, Converter={StaticResource Visible}}"
+                            DataContext="{Binding DataContext.Details, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <WrapPanel Margin="0,0,0,13">
+                        <Button Content="Makine Klasörünü Aç" Margin="0,0,9,0"
+                                Command="{Binding OpenFolderCommand}"/>
+                        <Button Content="Günlük Klasörünü Aç" Margin="0,0,9,0"
+                                Command="{Binding OpenLogsCommand}"/>
+                        <Button Content="Bilgileri Yenile" Command="{Binding RefreshCommand}"/>
+                    </WrapPanel>
+
+                    <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
+                        <StackPanel>
+                            <TextBlock Text="CANLI KULLANIM (QEMU SÜRECİ)" Style="{StaticResource SectionLabel}"/>
+                            <UniformGrid Columns="3" Margin="0,15,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="İşlemci (tüm bilgisayarın)" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding CpuUsage}" Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Kullanılan bellek" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding MemoryUsage}" Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Çalışma süresi" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding Uptime}" Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Sections}" Focusable="False" Margin="0,0,-13,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,13,13">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource SectionLabel}"
+                                                   Margin="0,0,0,7"/>
+                                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,7,0,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="140"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap"
+                                                                   Margin="0,0,8,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}"
+                                                                   Style="{StaticResource FieldValue}"
+                                                                   Margin="0" TextWrapping="Wrap"/>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
+                        <StackPanel>
+                            <TextBlock Text="YAPILANDIRMA DOSYASI · vm.toml (salt okunur)"
+                                       Style="{StaticResource SectionLabel}" Margin="0,0,0,12"/>
+                            <TextBox Text="{Binding ConfigText, Mode=OneWay}" IsReadOnly="True"
+                                     FontFamily="Consolas" MaxHeight="280"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource PanelBorder}" Padding="20">
+                        <StackPanel>
+                            <TextBlock Text="{Binding LogTitle}" Style="{StaticResource SectionLabel}"
+                                       Margin="0,0,0,12"/>
+                            <TextBox Text="{Binding LogText, Mode=OneWay}" IsReadOnly="True" TextChanged="LogChanged"
+                                     FontFamily="Consolas" MaxHeight="280"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,85 @@
+﻿<Window x:Class="Pomona.Views.SetupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Pomona.Views"
+        Title="Pomona — Kurulum" Width="680" Height="700" MinWidth="520" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBg}"
+        Foreground="{DynamicResource TextMain}" FontFamily="{StaticResource UiFont}" FontSize="13">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+    </Window.Resources>
+
+    <DockPanel Margin="28">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <TextBlock Text="Kurulum" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{Binding Subtitle}" Style="{StaticResource PageSubtitle}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <TextBlock Text="{Binding Status}" Style="{StaticResource Label}" TextWrapping="Wrap"
+                       Margin="0,0,0,12"/>
+            <DockPanel LastChildFill="False" Visibility="{Binding IsCompatibilityStep, Converter={StaticResource Visible}}">
+                <Button DockPanel.Dock="Right" Content="Kuruluma Devam Et" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding AcceptCommand}"/>
+                <Button Content="Yeniden Denetle" Command="{Binding RetryCommand}"/>
+            </DockPanel>
+            <DockPanel LastChildFill="False" Visibility="{Binding IsComponentStep, Converter={StaticResource Visible}}">
+                <Button DockPanel.Dock="Right" Content="Programı Aç" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding ContinueCommand}"/>
+                <Button Content="Bilgisayarı Hazırla" Command="{Binding InstallCommand}" Margin="0,0,9,0"/>
+                <Button Content="Yeniden Denetle" Command="{Binding RecheckCommand}" Margin="0,0,9,0"/>
+                <Button Content="İptal" Command="{Binding CancelCommand}"/>
+            </DockPanel>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Grid>
+            <Border Visibility="{Binding IsCompatibilityStep, Converter={StaticResource Visible}}">
+            <views:CompatibilityPanel DataContext="{Binding Report}" VerticalAlignment="Top">
+                <views:CompatibilityPanel.Style>
+                    <Style TargetType="views:CompatibilityPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </views:CompatibilityPanel.Style>
+            </views:CompatibilityPanel>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Components}"
+                          Visibility="{Binding IsComponentStep, Converter={StaticResource Visible}}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource PanelBorder}" Padding="18,13" Margin="0,0,0,9">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding State}" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" Margin="14,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding State}" Value="Eksik">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding State}" Value="Uyarı">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Warning}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource FieldValue}"/>
+                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Label}"
+                                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

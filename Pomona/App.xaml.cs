@@ -1,0 +1,142 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Windows;
+using Pomona.Services;
+using Pomona.ViewModels;
+using Pomona.Views;
+
+namespace Pomona
+{
+    /// <summary>
+    /// Açılış: ilk kullanımda veya bileşenler eksikse kurulum ekranı (önce uyumluluk
+    /// denetimi), aksi halde doğrudan ana pencere. "--setup" ekranı her durumda gösterir.
+    /// </summary>
+    public partial class App : Application
+    {
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            var log = new AppLog(AppPaths.LogFile);
+
+            // Beklenmeyen hatalar günlükte kalır ve gösterilir; açılıştakiler de.
+            DispatcherUnhandledException += (_, args) =>
+            {
+                log.Error("Uygulama", args.Exception.ToString());
+                MessageBox.Show(
+                    "Beklenmeyen bir hata oluştu:\n\n" + args.Exception.Message +
+                    "\n\nAyrıntılar günlükte:\n" + AppPaths.LogFile,
+                    "Pomona", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                // Açık pencere yoksa devam edilemez.
+                args.Handled = MainWindow is { IsLoaded: true };
+            };
+
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+                log.Error("Uygulama", args.ExceptionObject.ToString() ?? "Bilinmeyen hata");
+            SettingsStore settings = new SettingsStore(AppPaths.SettingsFile).Load();
+
+            log.Info("Uygulama",
+                $"Pomona {typeof(App).Assembly.GetName().Version?.ToString(3)} açıldı " +
+                $"(Windows {Environment.OSVersion.Version}).");
+
+            if (settings.LoadError != null)
+                log.Warn("Ayarlar", settings.LoadError);
+
+            if (settings.Current.LightTheme)
+                Theme.ApplyLight(Resources);
+
+            try
+            {
+                new RegistryStartup().MigratePrevious();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                log.Warn("Ayarlar", "Açılışta başlatma kaydı yenilenemedi: " + ex.Message);
+            }
+
+            ComponentLocator locator = ComponentLocator.CreateDefault();
+
+            if (!e.Args.Contains("--setup") && settings.Current.CompatibilityAccepted &&
+                locator.Find(settings.Current).IsComplete && HostChecks.HypervisorPlatformReady())
+            {
+                OpenMainWindow(locator, settings, log);
+                return;
+            }
+
+            var setup = new SetupWindow();
+
+            var viewModel = new SetupViewModel(new SetupOptions(
+                () => locator.Find(settings.Current),
+                HostChecks.HypervisorPlatformReady,
+                HostChecks.VulkanPresent,
+                new RuntimeInstaller(new HttpClient { Timeout = TimeSpan.FromMinutes(30) }, locator.RuntimeRoot),
+                message => MessageBox.Show(setup, message, "Pomona", MessageBoxButton.YesNo,
+                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+                async () =>
+                {
+                    HostSpecs specs = await HostProbe.ReadAsync(
+                        Directory.Exists(settings.Current.VmFolder) ? settings.Current.VmFolder : AppPaths.VmDirectory,
+                        new ReimsCtlClient(locator.Find(settings.Current).ReimsCtl).DoctorAsync);
+
+                    // Başka bilgisayarlardaki sorunları incelemek için günlüğe yazılır.
+                    foreach (HostFinding finding in HostAdvisor.Assess(specs).Findings)
+                        log.Info("Uyumluluk", $"{finding.Title}: {finding.Verdict} · {finding.Value}");
+
+                    return specs;
+                },
+                () =>
+                {
+                    try
+                    {
+                        settings.Save(settings.Current with { CompatibilityAccepted = true });
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Kaydedilemezse denetim sonraki açılışta yeniden gösterilir.
+                        log.Warn("Ayarlar", "Uyumluluk onayı kaydedilemedi: " + ex.Message);
+                    }
+                },
+                HostChecks.EnableHypervisorPlatformAsync));
+
+            // Kurulum sonucu da günlükte kalır.
+            viewModel.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SetupViewModel.IsRunning) && !viewModel.IsRunning)
+                    log.Info("Kurulum", viewModel.Status);
+            };
+
+            viewModel.Completed += (_, _) =>
+            {
+                // Ana pencere önce açılır; son pencere kapanınca uygulama sonlanır.
+                // Kurulumdan sonra sıradaki adım işletim sistemi seçimidir.
+                OpenMainWindow(locator, settings, log).ShowCreatePage();
+                setup.Close();
+            };
+
+            setup.DataContext = viewModel;
+            MainWindow = setup;
+            setup.Show();
+        }
+
+        private MainWindow OpenMainWindow(ComponentLocator locator, SettingsStore settings, AppLog log)
+        {
+            ComponentSet components = locator.Find(settings.Current);
+
+            // Kendi paketimiz veya ayarlardaki QEMU kullanılıyorsa reims-ctl'e yeri bildirilir.
+            if (components.Managed &&
+                (settings.Current.QemuPath.Length > 0 ||
+                 string.IsNullOrEmpty(Environment.GetEnvironmentVariable("REIMS_CTL_QEMU"))))
+            {
+                Environment.SetEnvironmentVariable("REIMS_CTL_QEMU", components.QemuSystem);
+            }
+
+            var window = new MainWindow(settings, log);
+            MainWindow = window;
+            window.Show();
+            return window;
+        }
+    }
+}

@@ -1,18 +1,20 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="VM Manager" width="100%">
+<img src="docs/banner.svg" alt="Pomona" width="100%">
 
 <br>
 
-[![Son sürüm](https://img.shields.io/github/v/release/EmirHanDinc/VMManager?label=s%C3%BCr%C3%BCm&color=5b7cff)](https://github.com/EmirHanDinc/VMManager/releases/latest)
-[![İndirme](https://img.shields.io/github/downloads/EmirHanDinc/VMManager/total?label=indirme&color=7a3fc4)](https://github.com/EmirHanDinc/VMManager/releases)
+[![Son sürüm](https://img.shields.io/github/v/release/EmirHanDinc/Pomona?label=s%C3%BCr%C3%BCm&color=5b7cff)](https://github.com/EmirHanDinc/Pomona/releases/latest)
+[![İndirme](https://img.shields.io/github/downloads/EmirHanDinc/Pomona/total?label=indirme&color=7a3fc4)](https://github.com/EmirHanDinc/Pomona/releases)
 ![Windows 11](https://img.shields.io/badge/Windows%2011-x64-0078D4)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green)](LICENSE)
 
 **Komut satırı yazmadan macOS sanal makinesi kurun, başlatın ve yönetin.**
 
-[⬇️ **Kurulum dosyasını indir**](https://github.com/EmirHanDinc/VMManager/releases/latest) · [🐞 Hata bildir](https://github.com/EmirHanDinc/VMManager/issues) · [📝 Sürüm notları](CHANGELOG.md)
+<sub>Pomona, Roma mitolojisinde meyve bahçelerinin tanrıçasıdır. Önceki adı: VM Manager.</sub>
+
+[⬇️ **Kurulum dosyasını indir**](https://github.com/EmirHanDinc/Pomona/releases/latest) · [🐞 Hata bildir](https://github.com/EmirHanDinc/Pomona/issues) · [📝 Sürüm notları](CHANGELOG.md)
 
 *A desktop manager for macOS virtual machines on Windows, built on [reims-vgpu](https://github.com/steelbrain/reims-vgpu). The interface is currently Turkish only.*
 
@@ -20,7 +22,7 @@
 
 > [!WARNING]
 > **Erken sürüm.** Şimdiye kadar tek bir bilgisayarda (Intel + NVIDIA dizüstü, Windows 11) geliştirilip denendi.
-> Sizin bilgisayarınızdaki sonuç — çalışsa da çalışmasa da — bizim için çok değerli: [bir kayıt açın](https://github.com/EmirHanDinc/VMManager/issues).
+> Sizin bilgisayarınızdaki sonuç — çalışsa da çalışmasa da — bizim için çok değerli: [bir kayıt açın](https://github.com/EmirHanDinc/Pomona/issues).
 
 ![Genel Bakış ekranı](docs/images/genel-bakis.png)
 
@@ -62,14 +64,14 @@
 | Ekran kartı | Vulkan destekli sürücü |
 | İnternet | İlk kurulumda yaklaşık **340 MB** bileşen indirmesi, ardından macOS indirmesi |
 
-Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkında bilinen durumlar için [reims-vgpu belgelerine](https://github.com/steelbrain/reims-vgpu) bakın; AMD ekran kartları VM Manager ile henüz denenmedi.
+Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkında bilinen durumlar için [reims-vgpu belgelerine](https://github.com/steelbrain/reims-vgpu) bakın; AMD ekran kartları Pomona ile henüz denenmedi.
 
 ## 🚀 Kurulum
 
-1. [Son sürümden](https://github.com/EmirHanDinc/VMManager/releases/latest) `VMManager-Setup-x.y.z.exe` dosyasını indirip çalıştırın. Yönetici izni istemez.
+1. [Son sürümden](https://github.com/EmirHanDinc/Pomona/releases/latest) `Pomona-Setup-x.y.z.exe` dosyasını indirip çalıştırın. Yönetici izni istemez.
 2. Dosya henüz dijital olarak imzalanmadığı için Windows SmartScreen uyarı gösterebilir: **Ek bilgi → Yine de çalıştır**. İsterseniz indirdiğiniz dosyanın SHA-256 özetini sürüm sayfasındakiyle karşılaştırın:
    ```powershell
-   Get-FileHash .\VMManager-Setup-*.exe
+   Get-FileHash .\Pomona-Setup-*.exe
    ```
 3. Program ilk açılışta bilgisayarınızı denetler. **Kuruluma Devam Et** dediğinizde eksikleri hazırlar:
    - *Windows Hiper Yönetici Platformu* kapalıysa açar (yönetici onayı ister, yeniden başlatma gerekebilir),
@@ -80,11 +82,11 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
 
 **Makine "Çalışıyor" görünüyor ama pencere yok.** WSM kuruluysa makine penceresini ekran dışında tutabiliyor. Saatin yanındaki simgesinden WSM'den tamamen çıkın, makineyi kapatıp yeniden başlatın.
 
-**Başka bir hata.** [Kayıt açarken](https://github.com/EmirHanDinc/VMManager/issues) şunları ekleyin:
+**Başka bir hata.** [Kayıt açarken](https://github.com/EmirHanDinc/Pomona/issues) şunları ekleyin:
 
 - Windows sürümü, işlemci, bellek ve ekran kartı,
 - ne yaparken ne olduğu, mümkünse ekran görüntüsü,
-- `%LOCALAPPDATA%\VMManager\logs\app.log` dosyası.
+- `%LOCALAPPDATA%\Pomona\logs\app.log` dosyası (0.1.x sürümünden yükselttiyseniz `%LOCALAPPDATA%\VMManager\logs\app.log`).
 
 > [!IMPORTANT]
 > Günlük dosyasında Windows kullanıcı adınızı içeren klasör yolları bulunur. Paylaşmadan önce bunları silin.
@@ -94,7 +96,7 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
 [.NET 10 SDK](https://dotnet.microsoft.com/download) gerekir.
 
 ```powershell
-dotnet run --project VMManager/VMManager.csproj
+dotnet run --project Pomona/Pomona.csproj
 ```
 
 Kurulum dosyasını üretmek için [Inno Setup 6](https://jrsoftware.org/isinfo.php) de gerekir:
@@ -105,10 +107,10 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 
 ## 🧩 Nasıl çalışıyor?
 
-VM Manager bir arayüzdür. Sanallaştırma ve grafik işini [**steelbrain/reims-vgpu**](https://github.com/steelbrain/reims-vgpu) yapar: program onun `reims-ctl` aracını ve QEMU'sunu ayrı süreçler olarak çalıştırır. Bu bileşenler kurulum dosyasının içinde dağıtılmaz; ilk açılışta projenin kendi sürümlerinden indirilir ve kendi lisanslarına tabidir. Bu projeye ve QEMU geliştiricilerine teşekkürler. 🙏
+Pomona bir arayüzdür. Sanallaştırma ve grafik işini [**steelbrain/reims-vgpu**](https://github.com/steelbrain/reims-vgpu) yapar: program onun `reims-ctl` aracını ve QEMU'sunu ayrı süreçler olarak çalıştırır. Bu bileşenler kurulum dosyasının içinde dağıtılmaz; ilk açılışta projenin kendi sürümlerinden indirilir ve kendi lisanslarına tabidir. Bu projeye ve QEMU geliştiricilerine teşekkürler. 🙏
 
 ## ⚖️ Lisans ve yasal not
 
-VM Manager [MIT lisansı](LICENSE) ile sunulur.
+Pomona [MIT lisansı](LICENSE) ile sunulur.
 
 macOS, Apple Inc.'in tescilli markasıdır. Bu proje Apple ile bağlantılı değildir ve macOS dağıtmaz. Apple'ın yazılım lisans sözleşmesi macOS'un Apple olmayan donanımda çalıştırılmasını kısıtlar; kendi kullanımınızın bu sözleşmeye ve bulunduğunuz yerin yasalarına uygunluğu sizin sorumluluğunuzdadır.

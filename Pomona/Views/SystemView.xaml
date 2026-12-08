@@ -1,0 +1,98 @@
+<UserControl x:Class="Pomona.Views.SystemView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Pomona.Views"
+             Focusable="False">
+    <!-- DataContext: SystemViewModel -->
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Yeniden Denetle"
+                    Command="{Binding RefreshCommand}"/>
+            <StackPanel>
+                <TextBlock Text="Bu Bilgisayar" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="Sanal makineler burada çalışır mı, nasıl daha iyi çalışır?"
+                           Style="{StaticResource PageSubtitle}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Style="{StaticResource Label}" Margin="0,0,0,8"/>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                <StackPanel>
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Report}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <views:CompatibilityPanel DataContext="{Binding Report}"/>
+
+                    <!-- ÖNERİLER -->
+                    <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,14">
+                        <StackPanel>
+                            <TextBlock Text="BU BİLGİSAYAR İÇİN ÖNERİLEN MAKİNE" Style="{StaticResource SectionLabel}"
+                                       Margin="0,0,0,12"/>
+                            <UniformGrid Columns="4">
+                                <StackPanel>
+                                    <TextBlock Text="İşlemci" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding Report.Suggestion.Cpus, StringFormat={}{0} vCPU}"
+                                               Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Bellek" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding Report.Suggestion.MemoryGiB, StringFormat={}{0} GB}"
+                                               Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Çözünürlük" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding Report.Suggestion.Resolution}"
+                                               Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Grafik" Style="{StaticResource Label}"/>
+                                    <TextBlock Text="{Binding Report.Suggestion.Graphics}"
+                                               Style="{StaticResource FieldValue}"/>
+                                </StackPanel>
+                            </UniformGrid>
+
+                            <ItemsControl ItemsSource="{Binding Report.Tips}" Focusable="False" Margin="0,16,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock Text="•" Margin="0,0,10,0" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource AccentSoft}"/>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Button Content="Yeni Makinede Kullan" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left" Margin="0,16,0,0" Command="{Binding ApplyCommand}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- GEREKSİNİMLER -->
+                <Border Style="{StaticResource PanelBorder}" Padding="20">
+                    <StackPanel>
+                        <TextBlock Text="HANGİ BİLGİSAYARLARDA ÇALIŞIR" Style="{StaticResource SectionLabel}"
+                                   Margin="0,0,0,10"/>
+                        <TextBlock TextWrapping="Wrap" LineHeight="22">
+                            <Run Text="• x86-64 Windows PC (Windows 11 üzerinde denenmiş)"/><LineBreak/>
+                            <Run Text="• AVX2 destekli işlemci ve açık Windows Hypervisor Platform"/><LineBreak/>
+                            <Run Text="• 3B hızlandırma için Vulkan sürücülü ekran kartı"/><LineBreak/>
+                            <Run Text="• Önerilen: en az 16 GB bellek ve SSD üzerinde 100 GB boş yer"/><LineBreak/>
+                            <Run Text="• ARM işlemcili Windows bilgisayarlar uygun değil"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>
