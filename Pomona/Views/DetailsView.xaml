@@ -58,11 +58,17 @@
                                      Style="{StaticResource SegmentTab}" IsChecked="True"/>
                         <RadioButton x:Name="ManageTab" GroupName="DetailTabs" Content="{s:T 'Yönetim'}"
                                      Style="{StaticResource SegmentTab}"/>
+                        <RadioButton x:Name="PerformanceTab" GroupName="DetailTabs" Content="{s:T 'Performans'}"
+                                     IsChecked="{Binding DataContext.Manage.ShowPerformanceTab, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                     Style="{StaticResource SegmentTab}"/>
                     </StackPanel>
                 </Border>
 
                 <views:ManageView DataContext="{Binding DataContext.Manage, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                   Visibility="{Binding IsChecked, ElementName=ManageTab, Converter={StaticResource Visible}}"/>
+
+                <views:PerformanceView DataContext="{Binding DataContext.Manage, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                       Visibility="{Binding IsChecked, ElementName=PerformanceTab, Converter={StaticResource Visible}}"/>
 
                 <!-- Buradan aşağısı DetailsViewModel'e bağlıdır. -->
                 <StackPanel Visibility="{Binding IsChecked, ElementName=InfoTab, Converter={StaticResource Visible}}"

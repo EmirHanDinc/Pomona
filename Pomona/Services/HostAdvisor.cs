@@ -170,6 +170,11 @@ namespace Pomona.Services
         private const int Windows11Build = 22000;
 
         /// <summary>reims-ctl'in kuralı: işlemcilerin yarısı, en az 2 en çok 8.</summary>
+        /// <summary>Hibrit işlemcide hızlı çekirdekleri aşmaz ve ikisini Windows'a bırakır.</summary>
+        public static int SuggestCpus(HostInfo host) => host.PerformanceThreads > 0
+            ? Math.Min(SuggestCpus(host.LogicalCpus), Math.Max(4, host.PerformanceThreads - 2))
+            : SuggestCpus(host.LogicalCpus);
+
         public static int SuggestCpus(int logicalCpus) =>
             Math.Min(Math.Clamp(logicalCpus / 2, 2, 8), Math.Max(logicalCpus, 1));
 
@@ -191,7 +196,7 @@ namespace Pomona.Services
             bool integratedOnly = specs.Gpus.Count > 0 && specs.Gpus.All(g => g.Integrated);
 
             var suggestion = new MachineSuggestion(
-                SuggestCpus(host.LogicalCpus),
+                SuggestCpus(host),
                 SuggestMemory(host.TotalMemoryGiB),
                 integratedOnly || total is > 0 and < 16 ? "1600x900" : "1920x1080",
                 specs.Vulkan ? "reims-vgpu" : "vmware-svga");

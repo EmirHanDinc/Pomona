@@ -140,14 +140,19 @@ namespace Pomona.Services
         }
 
         /// <summary>"reims-ctl doctor" çıktısı; yalnızca okur. Çalıştırılamazsa null.</summary>
-        public async Task<string?> DoctorAsync()
+        public Task<string?> DoctorAsync() => ReadAsync("doctor");
+
+        /// <summary>"reims-ctl gpus" çıktısı; yalnızca okur.</summary>
+        public Task<string?> GpusAsync() => ReadAsync("gpus");
+
+        private async Task<string?> ReadAsync(string command)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
 
             try
             {
                 // Bir denetim başarısızsa çıkış kodu 1 olur; çıktı yine geçerlidir.
-                ProcessOutput output = await ExecuteAsync(new[] { "doctor" }, timeout.Token);
+                ProcessOutput output = await ExecuteAsync(new[] { command }, timeout.Token);
                 return output.StandardOutput;
             }
             catch (Exception ex) when (ex is OperationCanceledException || IsLaunchError(ex))

@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace Pomona.Services
@@ -8,7 +11,9 @@ namespace Pomona.Services
         int LogicalCpus,
         double TotalMemoryGiB,
         double FreeMemoryGiB,
-        double? FreeDiskGiB);
+        double? FreeDiskGiB,
+        // Hızlı çekirdeklerin iş parçacığı sayısı; çekirdekler eşitse veya okunamazsa 0.
+        int PerformanceThreads = 0);
 
     public static class HostResources
     {
@@ -45,7 +50,37 @@ namespace Pomona.Services
                 Environment.ProcessorCount,
                 ok ? memory.TotalPhysical / GiB : 0,
                 ok ? memory.AvailablePhysical / GiB : 0,
-                FreeDisk(vmDirectory));
+                FreeDisk(vmDirectory),
+                ReadPerformanceThreads());
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetLogicalProcessorInformationEx(int relationship, byte[]? buffer, ref int length);
+
+        private static int ReadPerformanceThreads()
+        {
+            const int processorCore = 0;
+            int length = 0;
+            GetLogicalProcessorInformationEx(processorCore, null, ref length);
+            var buffer = new byte[length];
+
+            if (length == 0 || !GetLogicalProcessorInformationEx(processorCore, buffer, ref length))
+                return 0;
+
+            var cores = new List<(byte Class, int Threads)>();
+
+            // Kayıt: ..., boyut (4), bayraklar (8), verimlilik sınıfı (9), ..., iş parçacığı maskesi (32)
+            for (int offset = 0; offset < length; offset += BitConverter.ToInt32(buffer, offset + 4))
+            {
+                cores.Add((buffer[offset + 9], BitOperations.PopCount(BitConverter.ToUInt64(buffer, offset + 32))));
+            }
+
+            int fastest = cores.Max(c => c.Class);
+
+            return cores.All(c => c.Class == fastest)
+                ? 0
+                : cores.Where(c => c.Class == fastest).Sum(c => c.Threads);
         }
 
         private static double? FreeDisk(string directory)

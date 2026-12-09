@@ -39,6 +39,7 @@ namespace Pomona.ViewModels
         private readonly Func<HostInfo> readHost;
         private readonly AppLog log;
         private readonly MacVersions versions;
+        private readonly PerformanceMonitor? monitor;
         private readonly Func<int, Task<string?>>? checkWindow;
         private string lastScanSummary = "";
 
@@ -50,6 +51,7 @@ namespace Pomona.ViewModels
         private Task? statusRefresh;
         private bool isScanning;
         private bool rescanRequested;
+        private bool machineRunning;
 
         private Page currentPage = Page.Overview;
         private VirtualMachineViewModel? selectedMachine;
@@ -125,6 +127,12 @@ namespace Pomona.ViewModels
                 RunManagedAsync,
                 ScanAsync);
 
+            if (manage?.Sample != null)
+            {
+                monitor = new PerformanceMonitor(manage.Sample, Manage.Reports);
+                Manage.Monitor = monitor;
+            }
+
             Settings = new SettingsViewModel(
                 settings ?? new SettingsOptions(
                     new SettingsStore(), null, _ => pickFolder(), _ => null, "", ""),
@@ -137,6 +145,7 @@ namespace Pomona.ViewModels
             Create.Created = (folder, version) =>
             {
                 this.versions.Forget(folder);
+                Manage.Reports.Forget(folder);
 
                 if (version != null)
                     this.versions.Remember(folder, version);
@@ -291,6 +300,14 @@ namespace Pomona.ViewModels
             private set => Set(ref infrastructureOk, value);
         }
 
+        /// <summary>Windows'un kapanmaması ve uyumaması gereken bir durum varsa nedeni.</summary>
+        public string? ProtectionReason =>
+            machineRunning
+                ? L.T("Sanal makine çalışıyor. Önce makinede macOS'u kapatın.")
+                : Manage.IsRunning || Create.IsRunning
+                    ? L.T("Pomona bir sanal makine üzerinde işlem yapıyor. Bitmesini bekleyin.")
+                    : null;
+
         public async Task InitializeAsync(bool scan = true)
         {
             try
@@ -369,7 +386,65 @@ namespace Pomona.ViewModels
             }
 
             ApplyStates();
+            TrackPerformance();
+
+            // Sorgu başarısızsa son doğrulanan durum korunur; koruma yanlışlıkla kalkmaz.
+            if (lastStatus is { Error: null })
+                machineRunning = lastStatus.ByDirectory.Values.Any(s => s.State == VmState.Running);
+
+            OnPropertyChanged(nameof(ProtectionReason));
         }
+
+        // PERFORMANS: yalnızca taze durum sorgusundan sonra ölçülür.
+
+        private void TrackPerformance()
+        {
+            if (monitor == null || lastStatus is not { Error: null })
+                return;
+
+            foreach (VirtualMachineViewModel machine in Machines.ToArray())
+            {
+                if (machine.State == VmState.Running && machine.Pid is int pid)
+                {
+                    monitor.Running(machine.Model, pid);
+                }
+                else if (machine.State == VmState.Stopped)
+                {
+                    (PerfReport? report, bool first) = monitor.Stopped(machine.FolderPath);
+
+                    if (report != null)
+                        _ = ReportReadyAsync(machine.FolderPath, first);
+                }
+            }
+
+            Manage.RefreshMeasurement();
+        }
+
+        private async Task ReportReadyAsync(string path, bool first)
+        {
+            // Durum sorgusu bitmeden ayar değiştirilmez.
+            await Task.Yield();
+
+            VirtualMachineViewModel? machine = Machines.FirstOrDefault(m =>
+                m.FolderPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+            if (machine == null)
+                return;
+
+            log.Info(machine.Name, L.T("Performans raporu hazır."));
+
+            // İlk rapor kendiliğinden gösterilir; yarım kalan bir formdan uzaklaştırılmaz.
+            if (first && !Manage.IsRunning && CurrentPage is Page.Overview or Page.Machines or Page.Details)
+            {
+                OpenDetailsCommand.Execute(machine);
+                Manage.ShowPerformanceTab = true;
+            }
+
+            await Manage.ReportReadyAsync(machine);
+        }
+
+        /// <summary>Program kapanırken süren ölçümlerin raporunu saklar.</summary>
+        public void SavePerformance() => monitor?.SaveAll();
 
         private void Show(ScanResult result)
         {

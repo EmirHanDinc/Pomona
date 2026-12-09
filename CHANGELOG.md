@@ -1,5 +1,16 @@
 # Sürüm notları
 
+## 0.5.0
+
+- Çalışan makine koruması: makine çalışırken Windows kapatılır veya yeniden başlatılırsa uyarır ve bekletir, bilgisayar boşta uykuya geçmez (Ayarlar'dan kapatılabilir). Pomona açıkken geçerlidir.
+- Disk bağlantısı NVMe'ye geçirilirken önce diskin anlık görüntüsü alınır (qcow2); alınamazsa hiçbir ayar değişmez.
+- Performans raporu: Pomona açıkken makine kullanılıp kapatıldığında işlemci, bellek ve grafik ölçümleri raporlanır; önceki oturumla yan yana gösterilir.
+- Otomatik iyileştirme: rapora göre vCPU, bellek ve disk bağlantısı tek tıkla ayarlanır ve geri alınabilir. İstenirse vCPU ve bellek makine kapanınca kendiliğinden uygulanır (varsayılan kapalı).
+- Makine ekranında **Performans** sekmesi: takılmayı azaltabilecek öneriler (diski NVMe'ye geçirme, vCPU ve bellek, ekran yenileme hızı, pil) ve ekran kartı seçimi
+- Hızlı ve yavaş çekirdekli işlemcilerde önerilen vCPU sayısı hızlı çekirdeklere göre hesaplanır
+
+*English: new Performance tab with stutter-reducing suggestions and graphics card selection.*
+
 ## 0.4.0
 
 - **İngilizce arayüz:** program ve kurulum dosyası artık Türkçe ve İngilizce. Windows dili Türkçe değilse İngilizce açılır; **Ayarlar → Dil · Language** ile değiştirilir

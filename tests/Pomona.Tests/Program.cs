@@ -201,6 +201,130 @@ try
     ScanResult scan = new VmScanner().Scan(new[] { machines });
     Check("makine bulunur", scan.Machines.Count == 1 && scan.Errors.Count == 0);
 
+    // --- Performans önerileri ---
+    var slow = new Pomona.Models.VirtualMachine
+        { Profile = "q35-x86_64", CPUs = 8, MemoryMiB = 16384, Graphics = "reims-vgpu", HasConfig = true };
+    var hybrid = new PerfHost(new HostInfo(12, 31.7, 4, 100, PerformanceThreads: 8), 144, false);
+    PerfFix[] Fixes() => PerformanceAdvisor.Assess(slow, hybrid).Select(t => t.Fix).ToArray();
+    Check("hibrit işlemcide vCPU önerisi", HostAdvisor.SuggestCpus(hybrid.Resources) == 6);
+    Check("takılan makine için öneriler",
+        Fixes().SequenceEqual(new[] { PerfFix.UseNvme, PerfFix.DisplaySettings, PerfFix.Cpus, PerfFix.Memory }));
+    slow.Settings["q35.disk_controller"] = "nvme";
+    slow.CPUs = 6;
+    slow.MemoryMiB = 12288;
+    hybrid = hybrid with { RefreshHz = 120 };
+    Check("ayarlanmış makinede yalnızca geri dönüş", Fixes().SequenceEqual(new[] { PerfFix.UseSata }));
+
+    var gpus = GpuChoice.Parse(
+        "By default a VM gets a discrete GPU.\n 1. NVIDIA GeForce RTX 4060 Laptop GPU  [10de:28a0]  C:\\a.json\n 2. Intel(R) UHD Graphics  [8086:46a3]  C:\\b.json\n");
+    Check("ekran kartı listesi", gpus.Select(g => g.Value).SequenceEqual(new[] { "auto", "1", "2" }) &&
+        gpus[2].Title == "Intel(R) UHD Graphics");
+    Check("tek ekran kartında seçim yok", GpuChoice.Parse(" 1. Tek  [10de:1]  a.json").Count == 0);
+
+    // --- Performans raporu ve otomatik iyileştirme ---
+    GraphicsCounters? counters = GraphicsCounters.Parse(new[]
+    {
+        "reims-vgpu: degradation counts: rt-presents 5, vblank-dropped 1",
+        "reims-vgpu: degradation counts: pipeline-create-replies 90, pipeline-create-replies-over-16ms 7, rt-presents 13509, vblank-dropped 102371\r",
+        "reims-vgpu: rt-diag frames: 1"
+    });
+    Check("günlükteki son sayaçlar okunur", counters == new GraphicsCounters(13509, 102371, 7));
+
+    // 6 saniyede bir ölçüm: 3 çekirdek kullanan makine, dolu işlemci, 1 GB boş bellek.
+    PerfSample At(int second) => new(TimeSpan.FromSeconds(second), TimeSpan.FromSeconds(second * 3),
+        1, second * 5, second * 100, false);
+
+    string tuned = Folder("ayarlanacak");
+    File.WriteAllText(Path.Combine(tuned, "vm.toml"),
+        "name = \"ayarlanacak\"\nprofile = \"q35-x86_64\"\ncpus = 8\nmemory_mib = 16384\ndisk = \"disk.qcow2\"\n");
+    var model = Pomona.Models.VirtualMachine.FromFolder(tuned);
+
+    var session = new PerfSession(1, model, DateTime.Today);
+    for (int second = 0; second <= 240; second += 6) session.Add(At(second));
+    Check("kısa ölçümden rapor çıkmaz", session.Build(null) == null);
+    for (int second = 246; second <= 600; second += 6) session.Add(At(second));
+    PerfReport built = session.Build(counters)!;
+    Check("oturum özeti", built.Minutes == 8 && Math.Abs(built.CoresUsed - 3) < 0.01 &&
+        built.HostSaturatedShare == 1 && built.LowMemoryShare == 1 && built.BatteryShare == 0);
+
+    var host12 = new Pomona.Services.HostInfo(12, 31.7, 4, 100, PerformanceThreads: 8);
+    var proposed = PerformanceAnalyzer.Changes(built, model, host12);
+    Check("rapora göre değişiklikler", proposed.Select(c => (c.Fix, c.To)).SequenceEqual(
+        new[] { (PerfFix.Cpus, 6), (PerfFix.Memory, 12288), (PerfFix.UseNvme, 0) }));
+    Check("boşta geçen ölçümde işlemciye dokunulmaz",
+        PerformanceAnalyzer.Changes(built with { CoresPeak = 1.1 }, model, host12).All(c => c.Fix != PerfFix.Cpus));
+    Check("sayacı olmayan günlükte grafik satırı yok",
+        GraphicsCounters.Parse(new[] { "reims-vgpu: degradation counts: rt-pipeline-cache-bytes-most 8" }) == null);
+    Check("ölçümden sonra ayar değiştiyse öneri yok",
+        PerformanceAnalyzer.Changes(built with { Cpus = 4 }, model, host12).Count == 0);
+
+    string reportsFile = Path.Combine(temp, "performance.json");
+    var saved = new PerformanceStore(reportsFile);
+    Check("ilk rapor bildirilir", saved.Add(tuned, built) && !saved.Add(tuned, built));
+    saved.Add(tuned, built with { Started = DateTime.Today.AddHours(1) });
+    PerfRecord reread = new PerformanceStore(reportsFile).For(tuned);
+    Check("raporlar saklanır", reread.Previous == built && reread.Last!.Started == DateTime.Today.AddHours(1));
+
+    // Uçtan uca: sahte reims-ctl ile çalışan makine kapanınca yalnızca güvenli ayarlar uygulanır.
+    var fake = new FakeBackend(tuned);
+    var reports = new PerformanceStore();
+    reports.For(tuned).AutoApply = true;
+    int clock = 0;
+    var places = new ScanLocationStore(Path.Combine(temp, "konumlar.txt"), new[] { tuned });
+    var main = new MainViewModel(places, new VmScanner(), fake, () => null, _ => { }, _ => true,
+        new CreateOptions(temp, Array.Empty<string>(), _ => host12, () => null),
+        new ManageOptions("", _ => null, false, () => new PerfHost(host12, 60, false), null, null,
+            reports, _ => At(clock += 6)));
+    await main.ScanAsync();
+    Check("çalışan makine korunur", main.ProtectionReason != null);
+    fake.Error = "ulaşılamadı";
+    await main.RefreshStatesAsync();
+    Check("durum okunamazsa koruma kalkmaz", main.ProtectionReason != null);
+    fake.Error = null;
+    for (int i = 0; i < 100; i++) await main.RefreshStatesAsync();
+    Check("çalışırken ayar değişmez", fake.Commands.Count == 0);
+    fake.State = Pomona.Models.VmState.Stopped;
+    await main.RefreshStatesAsync();
+    for (int i = 0; i < 100 && fake.Commands.Count == 0; i++) await Task.Delay(20);
+    Check("kapanınca işlemci ve bellek uygulanır, disk değişmez",
+        fake.Commands.SequenceEqual(new[] { "set ayarlanacak --cpus 6 --memory 12G" }));
+    Check("geri alma bilgisi saklanır", reports.For(tuned).Undo == new PerfUndo(8, 16384, "ahci"));
+    await main.RefreshStatesAsync();
+    Check("makine kapanınca koruma kalkar", main.ProtectionReason == null);
+
+    // Disk bağlantısı değişmeden önce gerçek qemu-img ile anlık görüntü alınır.
+    string qemuImg = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\.local\share\reims-ctl\qemu\current\bin\qemu-img.exe");
+
+    if (File.Exists(qemuImg))
+    {
+        string disk = Path.Combine(tuned, "disk.qcow2");
+        System.Diagnostics.Process.Start(qemuImg, new[] { "create", "-f", "qcow2", disk, "1M" }).WaitForExit();
+        fake.State = Pomona.Models.VmState.Stopped;
+        var main2 = new MainViewModel(places, new VmScanner(), fake, () => null, _ => { }, _ => true,
+            new CreateOptions(temp, Array.Empty<string>(), _ => host12, () => null),
+            new ManageOptions(qemuImg, _ => null, false, () => new PerfHost(host12, 60, false), null, null,
+                new PerformanceStore(), null));
+        await main2.ScanAsync();
+        fake.Commands.Clear();
+        PerfChange nvme = new(PerfFix.UseNvme, 0, 0, "");
+        await main2.Manage.OptimizeAsync(main2.Machines[0], new[] { nvme }, ask: false);
+        var taken = await new SnapshotTool(qemuImg).ListAsync(disk);
+        Check("NVMe'ye geçmeden önce anlık görüntü alınır",
+            taken.Count == 1 && taken[0].Name.StartsWith("pomona-oncesi-") &&
+            fake.Commands.SequenceEqual(new[] { "set ayarlanacak --disk-controller nvme" }));
+    }
+
+    // --- Koruma: Windows'a istek yalnızca durum değişince gider ---
+    var guard = new FakeGuard();
+    var protection = new RunProtection(guard);
+    protection.Set(null);
+    protection.Set("a");
+    protection.Set("a");
+    protection.Set("b");
+    protection.Set(null);
+    Check("kapanış ve uyku istekleri doğru sırada",
+        guard.Calls.SequenceEqual(new[] { "beklet a", "uyanık True", "beklet b", "bırak", "uyanık False" }));
+
     // --- Dil: arayüzdeki her metnin İngilizcesi olmalı ve yer tutucuları aynı kalmalı ---
     string sources = Path.GetFullPath(Path.Combine(SourceFolder(), "..", "..", "Pomona"));
     var keys = new HashSet<string>();
@@ -264,6 +388,42 @@ finally
 
 Console.WriteLine($"Başarılı: {passed}, başarısız: {failed}");
 return failed;
+
+/// <summary>Tek makine bildiren, komutları yalnızca kaydeden sahte reims-ctl.</summary>
+sealed class FakeBackend(string folder) : IVmBackend
+{
+    public Pomona.Models.VmState State = Pomona.Models.VmState.Running;
+    public List<string> Commands { get; } = new();
+    public string? Error;
+
+    public Task<StatusQueryResult> GetStatesAsync() => Task.FromResult(new StatusQueryResult(
+        new Dictionary<string, VmRuntimeStatus>(StringComparer.OrdinalIgnoreCase)
+        {
+            [folder] = new("ayarlanacak", State, State == Pomona.Models.VmState.Running ? 1 : null)
+        }, Error));
+
+    public Task<CommandResult> RunAsync(VmAction action, string name, CancellationToken cancellation) =>
+        throw new NotSupportedException();
+
+    public Task<CommandResult> CreateAsync(
+        Pomona.Models.CreateVmRequest request, IProgress<string> progress, CancellationToken cancellation) =>
+        throw new NotSupportedException();
+
+    public Task<CommandResult> ManageAsync(
+        IReadOnlyList<string> arguments, IProgress<string> progress, CancellationToken cancellation)
+    {
+        Commands.Add(string.Join(" ", arguments));
+        return Task.FromResult(new CommandResult(true, null));
+    }
+}
+
+sealed class FakeGuard : ISystemGuard
+{
+    public List<string> Calls { get; } = new();
+    public void BlockShutdown(string reason) => Calls.Add("beklet " + reason);
+    public void AllowShutdown() => Calls.Add("bırak");
+    public void KeepAwake(bool on) => Calls.Add("uyanık " + on);
+}
 
 /// <summary>Her isteğe aynı baytları döndürür; ağa çıkılmaz.</summary>
 sealed class Fixed(byte[] content) : HttpMessageHandler

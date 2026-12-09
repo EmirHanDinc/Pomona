@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Pomona.Services;
@@ -58,7 +59,11 @@ namespace Pomona
                     HostResources.Read,
                     PickInstaller,
                     customFolder),
-                new ManageOptions(components.QemuImg, PickFolder, customFolder),
+                new ManageOptions(components.QemuImg, PickFolder, customFolder,
+                    () => PerfHost.Read(vmDirectory), reims.GpusAsync,
+                    () => OpenPage(new Uri("ms-settings:display-advanced")),
+                    new PerformanceStore(AppPaths.PerformanceFile),
+                    pid => PerfSample.Read(pid, vmDirectory)),
                 new SettingsOptions(
                     store, new RegistryStartup(), PickFolder, PickProgram,
                     components.ReimsCtl, components.QemuSystem,
@@ -77,7 +82,60 @@ namespace Pomona
                 updates,
                 new MacVersions(AppPaths.MacVersionsFile));
 
-            viewModel.Settings.Saved += (_, _) => ScheduleRescan(store.Current.RescanMinutes);
+            var protection = new RunProtection(
+                new WindowsGuard(() => new WindowInteropHelper(this).Handle));
+
+            void Protect()
+            {
+                string? reason = store.Current.ProtectRunning ? viewModel.ProtectionReason : null;
+                bool was = protection.Reason != null;
+
+                if (protection.Set(reason) && was != (reason != null))
+                {
+                    log.Info("Pomona", reason != null
+                        ? L.T("Koruma açık: Windows kapanışı bekletilir, bilgisayar uyumaz.")
+                        : L.T("Koruma kapandı."));
+                }
+            }
+
+            viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.ProtectionReason))
+                    Protect();
+            };
+
+            // Kapanış, yeniden başlatma ve oturum kapatmada Windows kullanıcıya sorar.
+            // Neden görünen pencereye kayıtlı olduğundan kapanışı o pencere de reddeder.
+            SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!.AddHook(
+                (nint window, int message, nint wParam, nint lParam, ref bool handled) =>
+                {
+                    const int QueryEndSession = 0x11;
+
+                    if (message == QueryEndSession && protection.Reason != null)
+                        handled = true;
+
+                    return 0;
+                });
+
+            SessionEndingCancelEventHandler sessionEnding = (_, e) =>
+            {
+                viewModel.SavePerformance();
+
+                if (protection.Reason != null)
+                {
+                    log.Warn("Pomona", L.T("Windows kapanmak istedi; ") + protection.Reason);
+                    e.Cancel = true;
+                }
+            };
+
+            if (Application.Current != null)
+                Application.Current.SessionEnding += sessionEnding;
+
+            viewModel.Settings.Saved += (_, _) =>
+            {
+                ScheduleRescan(store.Current.RescanMinutes);
+                Protect();
+            };
 
             rescanTimer.Tick += async (_, _) =>
             {
@@ -127,6 +185,11 @@ namespace Pomona
             {
                 statusTimer.Stop();
                 rescanTimer.Stop();
+                viewModel.SavePerformance();
+                protection.Set(null);
+
+                if (Application.Current != null)
+                    Application.Current.SessionEnding -= sessionEnding;
             };
         }
 

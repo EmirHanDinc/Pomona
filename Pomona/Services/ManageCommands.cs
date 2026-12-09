@@ -41,6 +41,11 @@ namespace Pomona.Services
             return arguments.Count > 2 ? arguments.ToArray() : null;
         }
 
+        public static string[] DiskController(string name, string controller) =>
+            new[] { "set", name, "--disk-controller", controller };
+
+        public static string[] Gpu(string name, string gpu) => new[] { "set", name, "--gpu", gpu };
+
         public static string[] Eject(string name) => new[] { "eject", name };
 
         public static string[] Insert(string name, string installer) =>

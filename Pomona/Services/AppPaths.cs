@@ -35,6 +35,9 @@ namespace Pomona.Services
         public static string MacVersionsFile =>
             Path.Combine(DataFolder(LocalAppData), "mac-versions.txt");
 
+        public static string PerformanceFile =>
+            Path.Combine(DataFolder(LocalAppData), "performance.json");
+
         public static string SettingsFile =>
             Path.Combine(DataFolder(LocalAppData), "settings.json");
 

@@ -10,7 +10,9 @@ using Pomona.Services;
 namespace Pomona.ViewModels
 {
     public sealed record ManageOptions(
-        string QemuImg, Func<string, string?> PickFolder, bool CustomVmDirectory = false);
+        string QemuImg, Func<string, string?> PickFolder, bool CustomVmDirectory = false,
+        Func<PerfHost>? PerfProbe = null, Func<Task<string?>>? ListGpus = null, Action? OpenDisplaySettings = null,
+        PerformanceStore? Reports = null, Func<int, PerfSample?>? Sample = null);
 
     /// <summary>
     /// Makineyi kilitleyip durumunu yeniden doğrulayan, sonra işi çalıştıran köprü.
@@ -20,7 +22,7 @@ namespace Pomona.ViewModels
         VirtualMachineViewModel machine, string text, bool mustBeStopped,
         Func<string, Task<bool>> action);
 
-    public class ManageViewModel : ViewModelBase
+    public partial class ManageViewModel : ViewModelBase
     {
         private static readonly string Working = L.T("Çalışıyor…");
 
@@ -85,6 +87,7 @@ namespace Pomona.ViewModels
             this.machines = machines;
             this.run = run;
             this.rescan = rescan;
+            InitializePerformance(options);
 
             SaveCommand = Command(SaveAsync, () => CanModify);
             EjectCommand = Command(EjectAsync, () => IsManaged && HasInstaller);
@@ -309,6 +312,7 @@ namespace Pomona.ViewModels
                 LoadSettings();
 
             OnPropertyChanged(nameof(InstallerText));
+            RefreshPerformance();
             Requery();
         }
 

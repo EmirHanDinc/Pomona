@@ -17,6 +17,8 @@ namespace Pomona.Services
         /// <summary>Kullanıcı uyumluluk sonucunu görüp kuruluma devam etti.</summary>
         public bool CompatibilityAccepted { get; init; }
         public bool CheckForUpdates { get; init; } = true;
+        /// <summary>Makine çalışırken Windows kapanışını bekletir ve uykuyu engeller.</summary>
+        public bool ProtectRunning { get; init; } = true;
         /// <summary>"tr", "en" veya boş (Windows dili).</summary>
         public string Language { get; init; } = "";
     }

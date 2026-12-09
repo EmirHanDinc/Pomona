@@ -1,0 +1,133 @@
+<UserControl x:Class="Pomona.Views.PerformanceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Pomona.Views"
+             xmlns:s="clr-namespace:Pomona.Services">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <views:ManageProgress Margin="0,0,0,12"/>
+
+        <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
+            <StackPanel>
+                <TextBlock Text="{s:T 'PERFORMANS RAPORU'}" Style="{StaticResource SectionLabel}"/>
+                <TextBlock Text="{Binding Measurement}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <Button Content="{s:T 'Raporu Şimdi Çıkar'}" Command="{Binding ReportNowCommand}"
+                        HorizontalAlignment="Left" Margin="0,8,0,0"/>
+
+                <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Visible}}">
+                    <TextBlock Text="{Binding ReportTitle}" Style="{StaticResource FieldValue}" FontWeight="SemiBold" Margin="0,16,0,0"/>
+
+                    <Grid Margin="0,8,0,0" Grid.IsSharedSizeScope="True">
+                        <StackPanel>
+                            <Grid Visibility="{Binding HasPrevious, Converter={StaticResource Visible}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="260"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="1" Text="{s:T 'Bu oturum'}" Style="{StaticResource Label}"/>
+                                <TextBlock Grid.Column="2" Text="{s:T 'Önceki oturum'}" Style="{StaticResource Label}"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding ReportRows}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="260"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource FieldValue}" Margin="0" TextWrapping="Wrap"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Previous}" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Grid>
+
+                    <ItemsControl ItemsSource="{Binding Findings}" Focusable="False" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat='• {0}'}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <ItemsControl ItemsSource="{Binding Changes}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="0,14,0,0">
+                                    <TextBlock Text="{Binding Title}" Style="{StaticResource FieldValue}" FontWeight="SemiBold" Margin="0"/>
+                                    <TextBlock Text="{Binding Reason}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="{Binding ChangeNote}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                </StackPanel>
+
+                <WrapPanel Margin="0,12,0,0">
+                    <Button Content="{s:T 'Otomatik İyileştir'}" Command="{Binding OptimizeCommand}" Margin="0,0,9,0"
+                            Visibility="{Binding HasChanges, Converter={StaticResource Visible}}"/>
+                    <Button Content="{s:T 'Geri Al'}" Command="{Binding UndoCommand}"
+                            Visibility="{Binding CanUndo, Converter={StaticResource Visible}}"/>
+                </WrapPanel>
+                <CheckBox Content="{s:T 'Makine kapanınca işlemci ve bellek ayarını kendiliğinden iyileştir'}"
+                          IsChecked="{Binding AutoApply}" Margin="0,10,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
+            <StackPanel>
+                <TextBlock Text="{s:T 'TAKILMAYI AZALTMAK İÇİN'}" Style="{StaticResource SectionLabel}"/>
+                <TextBlock Text="{s:T 'Bu öneriler kendiliğinden uygulanmaz. Değişiklikler makine DURDU iken yapılır; hangisinin işe yaradığını görmek için birer birer deneyin.'}"
+                           Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,4"/>
+                <TextBlock Text="{s:T 'Bu makine için ek bir öneri yok.'}" Style="{StaticResource FieldValue}" Margin="0,10,0,0"
+                           Visibility="{Binding NoPerfTips, Converter={StaticResource Visible}}"/>
+
+                <ItemsControl ItemsSource="{Binding PerfTips}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="0,14,0,0">
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource FieldValue}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Text}" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                <Button Content="{Binding Action}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                        Visibility="{Binding HasAction, Converter={StaticResource Visible}}"
+                                        Command="{Binding DataContext.FixCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13"
+                Visibility="{Binding HasGpuChoice, Converter={StaticResource Visible}}">
+            <StackPanel>
+                <TextBlock Text="{s:T 'EKRAN KARTI'}" Style="{StaticResource SectionLabel}"/>
+                <TextBlock Text="{s:T 'İki ekran kartı olan dizüstülerde ekran çoğunlukla tümleşik karta bağlıdır ve harici kartta çizilen her kare ona kopyalanır. Diğer kartı da deneyin. Bilgisayarınızda yalnızca harici kart modu (MUX) varsa o da kopyayı kaldırır.'}"
+                           Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                <WrapPanel>
+                    <ComboBox Width="340" ItemsSource="{Binding GpuChoices}" SelectedItem="{Binding SelectedGpu}" Margin="0,0,9,0"/>
+                    <Button Content="{s:T 'Uygula'}" Command="{Binding SetGpuCommand}"/>
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource PanelBorder}" Padding="20" Margin="0,0,0,13">
+            <StackPanel>
+                <TextBlock Text="{s:T 'MACOS İÇİNDE'}" Style="{StaticResource SectionLabel}"/>
+                <TextBlock Text="{s:T '• Sistem Ayarları → Erişilebilirlik → Ekran: Saydamlığı Azalt ve Hareketi Azalt açın'}"
+                           Style="{StaticResource FieldValue}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <TextBlock Text="{s:T '• Yeni kurulumda Spotlight ve Fotoğraflar dizin oluşturur; ilk saatlerdeki takılma kendiliğinden azalır'}"
+                           Style="{StaticResource FieldValue}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>
