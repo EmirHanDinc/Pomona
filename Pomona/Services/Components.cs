@@ -81,13 +81,15 @@ namespace Pomona.Services
 
         public ComponentSet Find()
         {
-            string sharedQemu = Path.Combine(userProfile, ".local", "share", "reims-ctl", "qemu", "current", "bin");
+            string qemuRoot = Path.Combine(userProfile, ".local", "share", "reims-ctl", "qemu");
+            (string sharedQemu, bool versioned) = SharedQemu(qemuRoot);
 
+            // Sürüm klasörü kullanılıyorsa reims-ctl'e QEMU'nun yeri ayrıca bildirilir.
             ComponentSet wsm = Make(L.T("WSM kurulumu"),
-                Path.Combine(localAppData, "Programs", "WSM", "cache", "cargo", "bin"), sharedQemu, false);
+                Path.Combine(localAppData, "Programs", "WSM", "cache", "cargo", "bin"), sharedQemu, versioned);
 
             ComponentSet source = Make(L.T("reims-vgpu kurulumu"),
-                Path.Combine(userProfile, ".cargo", "bin"), sharedQemu, false);
+                Path.Combine(userProfile, ".cargo", "bin"), sharedQemu, versioned);
 
             string version = RuntimeInstaller.CurrentDirectory(RuntimeRoot);
 
@@ -95,6 +97,32 @@ namespace Pomona.Services
                 Path.Combine(version, "bin"), Path.Combine(version, "qemu", "bin"), true);
 
             return wsm.IsComplete ? wsm : source.IsComplete ? source : managed;
+        }
+
+        // reims-ctl'in QEMU klasörü: "current" bağlantısı, yoksa adı en yeni sürüm klasörü.
+        private static (string Bin, bool Versioned) SharedQemu(string root)
+        {
+            string current = Path.Combine(root, "current", "bin");
+
+            if (File.Exists(Path.Combine(current, "qemu-system-x86_64.exe")))
+                return (current, false);
+
+            try
+            {
+                string? newest = Directory.Exists(root)
+                    ? Directory.GetDirectories(root)
+                        .Select(directory => Path.Combine(directory, "bin"))
+                        .Where(bin => File.Exists(Path.Combine(bin, "qemu-system-x86_64.exe")))
+                        .OrderByDescending(bin => bin, StringComparer.OrdinalIgnoreCase)
+                        .FirstOrDefault()
+                    : null;
+
+                return newest != null ? (newest, true) : (current, false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return (current, false);
+            }
         }
 
         private static ComponentSet Make(string source, string ctlDirectory, string qemuDirectory, bool managed) =>

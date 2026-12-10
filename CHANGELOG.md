@@ -1,5 +1,15 @@
 # Sürüm notları
 
+## 0.8.0
+
+- Disk büyütme: Yönetim sekmesinden sanal diskin boyutu artırılabilir (makine durmuşken; küçültülemez).
+- İndirilen macOS imajları (yarım kalanlar dahil) Ayarlar'da boyutlarıyla listelenir ve silinebilir.
+- Bildirim alanı simgesi: pencereyi açmadan makine başlatıp kapatma, makine kapanınca bildirim. "Pencere kapatılınca çalışmaya devam et" seçeneği Ayarlar'dadır (varsayılan kapalı).
+- Pomona artık tek kopya açılır; ikinci kez çalıştırınca açık olan pencere öne gelir.
+- WSM güncellenip QEMU'nun "current" bağlantısı kaybolduğunda en yeni sürüm klasörü kullanılır.
+
+*English: grow a virtual disk, list and delete downloaded macOS images, a notification-area icon with start/stop and shutdown notifications, single instance, and a fallback when WSM's QEMU link disappears.*
+
 ## 0.7.2
 
 - Eksik bileşenler ana ekranın durum alanında yazılır; Ayarlar'daki "Sistem durumu" bölümünden Windows özelliği açılabilir, kurulum ekranına veya Windows Update'e gidilebilir.

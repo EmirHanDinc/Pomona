@@ -6,8 +6,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <Version>0.7.2</Version>
+    <!-- Yalnızca bildirim alanı simgesi için (NotifyIcon). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <Version>0.8.0</Version>
     <ApplicationIcon>pomona.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF türleriyle aynı adları taşıyan ad alanları her dosyaya eklenmez. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
 </Project>

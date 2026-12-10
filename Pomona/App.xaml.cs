@@ -15,11 +15,31 @@ namespace Pomona
     /// </summary>
     public partial class App : Application
     {
+        private SingleInstance? instance;
+
         protected override void OnStartup(StartupEventArgs e)
         {
             EmulatorWindow.SetProcessAppId();
 
             base.OnStartup(e);
+
+            // Kurulum ekranı "--setup" ile yeniden açılırken eski kopyanın kapanması beklenir.
+            instance = SingleInstance.TryAcquire(
+                "Pomona.Instance", TimeSpan.FromSeconds(e.Args.Contains("--setup") ? 15 : 0));
+
+            if (instance == null)
+            {
+                Shutdown();
+                return;
+            }
+
+            instance.OnShowRequested(() => Dispatcher.BeginInvoke(() =>
+            {
+                if (MainWindow is MainWindow main)
+                    main.ShowAgain();
+                else
+                    MainWindow?.Activate();
+            }));
 
             var log = new AppLog(AppPaths.LogFile);
 

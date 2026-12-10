@@ -21,6 +21,8 @@ namespace Pomona.Services
         public bool ProtectRunning { get; init; } = true;
         /// <summary>Makine başlayınca Pomona küçülür, makine penceresine denetim çubuğu eklenir.</summary>
         public bool EmulatorControls { get; init; } = true;
+        /// <summary>Pencere kapatılınca program bildirim alanında kalır.</summary>
+        public bool CloseToTray { get; init; }
         /// <summary>"tr", "en" veya boş (Windows dili).</summary>
         public string Language { get; init; } = "";
     }

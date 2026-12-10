@@ -123,6 +123,13 @@
                             Command="{Binding CreateSnapshotCommand}"/>
                     <TextBox Text="{Binding SnapshotName, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"/>
                 </DockPanel>
+                <TextBlock Text="{s:T 'DİSKİ BÜYÜT'}" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                <TextBlock Text="{s:T 'Yeni boyutu GB olarak yazın; disk küçültülemez. Büyüttükten sonra macOS Terminal\'inde önce diskutil list ile APFS bölümünün adını bulun (genelde disk0s2), sonra diskutil repairDisk disk0 ve diskutil apfs resizeContainer disk0s2 0 yazın.'}"
+                           Style="{StaticResource Note}"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{s:T 'Büyüt'}" Margin="8,0,0,0" Command="{Binding GrowDiskCommand}"/>
+                    <TextBox Text="{Binding DiskSize, UpdateSourceTrigger=PropertyChanged}" MaxLength="4"/>
+                </DockPanel>
                 <TextBlock Text="{s:T 'DİSK SAĞLIĞI'}" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
                 <TextBlock Text="{s:T 'Sanal disk dosyasının yapısını denetler; hiçbir şeyi değiştirmez. macOS içindeki dosya sistemini denetlemez.'}"
                            Style="{StaticResource Note}"/>

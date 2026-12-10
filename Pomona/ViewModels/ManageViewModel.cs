@@ -59,6 +59,7 @@ namespace Pomona.ViewModels
         private string deleteConfirmation = "";
         private IReadOnlyList<SnapshotInfo> snapshots = Array.Empty<SnapshotInfo>();
         private SnapshotInfo? selectedSnapshot;
+        private string diskSize = "";
 
         private bool showRestore;
         private string restoreSource = "";
@@ -107,6 +108,7 @@ namespace Pomona.ViewModels
                 () => SnapshotAsync(SnapshotAction.Delete, SelectedSnapshot!.Name),
                 () => CanModify && SelectedSnapshot != null);
             CheckDiskCommand = Command(CheckDiskAsync, () => CanModify);
+            GrowDiskCommand = Command(GrowDiskAsync, () => CanModify && NewDiskSize != null);
             UnregisterCommand = Command(UnregisterAsync, () => CanModify);
             DeleteCommand = Command(
                 DeleteAsync,
@@ -149,6 +151,7 @@ namespace Pomona.ViewModels
         public RelayCommand ApplySnapshotCommand { get; }
         public RelayCommand DeleteSnapshotCommand { get; }
         public RelayCommand CheckDiskCommand { get; }
+        public RelayCommand GrowDiskCommand { get; }
         public RelayCommand UnregisterCommand { get; }
         public RelayCommand DeleteCommand { get; }
         public RelayCommand RestoreCommand { get; }
@@ -249,6 +252,19 @@ namespace Pomona.ViewModels
             set => Change(ref selectedSnapshot, value);
         }
 
+        // DİSK BÜYÜTME
+
+        private const int LargestDiskGb = 2048;
+
+        public string DiskSize
+        {
+            get => diskSize;
+            set => Change(ref diskSize, value);
+        }
+
+        private int? NewDiskSize =>
+            int.TryParse(DiskSize.Trim(), out int size) && size is > 0 and <= LargestDiskGb ? size : null;
+
         // SİLME
 
         public string DeleteConfirmation
@@ -310,6 +326,7 @@ namespace Pomona.ViewModels
                 CloneParent = "";
                 SnapshotName = "";
                 DeleteConfirmation = "";
+                DiskSize = "";
                 Snapshots = Array.Empty<SnapshotInfo>();
                 SelectedSnapshot = null;
 
@@ -612,6 +629,40 @@ namespace Pomona.ViewModels
                         : L.T("Disk sağlam: hata bulunmadı.");
                 }
 
+                return true;
+            }), cancellable: false);
+        }
+
+        private async Task GrowDiskAsync()
+        {
+            VirtualMachineViewModel target = machine!;
+            int wanted = NewDiskSize!.Value;
+
+            if (target.Model.Settings.GetValueOrDefault(".disk_format", "qcow2") != "qcow2")
+            {
+                showWarning(L.T("Disk büyütme yalnızca qcow2 disklerde desteklenir."));
+                return;
+            }
+
+            string disk = Path.Combine(target.FolderPath, target.Model.Disk);
+
+            await LongAsync(() => run(target, L.T("Disk büyütülüyor…"), true, async _ =>
+            {
+                double current = await snapshotTool.VirtualSizeAsync(disk) / (1024.0 * 1024 * 1024);
+
+                if (wanted <= current)
+                {
+                    showWarning(L.F("Disk şu an {0:0.#} GB; yalnızca daha büyük bir boyut yazılabilir.", current));
+                    return false;
+                }
+
+                if (!confirm(L.F("\"{0}\" diski {1:0.#} GB'tan {2} GB'a büyütülsün mü?\n\nDisk sonradan küçültülemez. Önce yedek almanız önerilir. Yeni alanı kullanmak için macOS içinde bölümü de genişletmeniz gerekir.", target.Name, current, wanted)))
+                    return false;
+
+                await snapshotTool.GrowAsync(disk, wanted);
+
+                Status = L.F("Disk {0} GB oldu. Şimdi macOS içinde bölümü genişletin.", wanted);
+                DiskSize = "";
                 return true;
             }), cancellable: false);
         }

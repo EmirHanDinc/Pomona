@@ -53,6 +53,10 @@ namespace Pomona.ViewModels
         private bool rescanRequested;
         private bool machineRunning;
 
+        // Kendiliğinden (veya misafirden) kapanmayı fark etmek için son bilinen durumlar.
+        private readonly Dictionary<string, VmState> lastStates = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> restarting = new(StringComparer.OrdinalIgnoreCase);
+
         private Page currentPage = Page.Overview;
         private VirtualMachineViewModel? selectedMachine;
         private string scanStatus = L.T("Henüz tarama yapılmadı.");
@@ -140,6 +144,8 @@ namespace Pomona.ViewModels
 
             Logs = new LogsViewModel(log, () => Machines, showWarning, report);
             Updates = updates ?? new UpdateViewModel();
+            Downloads = new DownloadsViewModel(
+                create.InstallerDirectories, () => Machines, () => Create.IsRunning, confirm, showWarning, log);
             this.versions = versions ??= new MacVersions();
 
             Create.Started = () => CurrentPage = Page.Machines;
@@ -215,6 +221,10 @@ namespace Pomona.ViewModels
         public LogsViewModel Logs { get; }
         public SystemViewModel Host { get; }
         public UpdateViewModel Updates { get; }
+        public DownloadsViewModel Downloads { get; }
+
+        /// <summary>Çalışan bir makine kapandı (yeniden başlatma sayılmaz): makinenin adı.</summary>
+        public event Action<string>? MachineStopped;
 
         public RelayCommand NavigateCommand { get; }
         public RelayCommand OpenDetailsCommand { get; }
@@ -226,10 +236,10 @@ namespace Pomona.ViewModels
         public RelayCommand ForceStopCommand { get; }
         public RelayCommand CancelWaitCommand { get; }
 
-        /// <summary>Windows Hiper Yönetici Platformu kullanılabiliyor mu?</summary>
         /// <summary>Eksik bileşenler; pencere olmadan (testlerde) yoktur.</summary>
         public SystemCheckViewModel? SystemCheck { get; set; }
 
+        /// <summary>Windows Hiper Yönetici Platformu kullanılabiliyor mu?</summary>
         public Func<bool> HypervisorReady { get; set; } = () => true;
 
         /// <summary>Kısa açıklama ve ayrıntısıyla hata; verilmezse düz uyarı gösterilir.</summary>
@@ -249,6 +259,7 @@ namespace Pomona.ViewModels
                 {
                     Settings.Refresh();
                     SystemCheck?.Refresh();
+                    Downloads.Refresh();
                 }
                 else if (value == Page.Logs)
                     Logs.Refresh();
@@ -529,6 +540,18 @@ namespace Pomona.ViewModels
 
                 machine.Apply(status);
                 machine.SetOperation(operations.GetValueOrDefault(machine.FolderPath));
+
+                if (machine.State is VmState.Running or VmState.Stopped)
+                {
+                    if (machine.State == VmState.Stopped &&
+                        lastStates.GetValueOrDefault(machine.FolderPath) == VmState.Running &&
+                        !restarting.Contains(machine.FolderPath))
+                    {
+                        MachineStopped?.Invoke(machine.Name);
+                    }
+
+                    lastStates[machine.FolderPath] = machine.State;
+                }
             }
 
             System.Windows.Input.CommandManager.InvalidateRequerySuggested();
@@ -681,6 +704,7 @@ namespace Pomona.ViewModels
             }
 
             var operation = new VmOperation(L.T("Yeniden başlatma: kapatılıyor…"));
+            restarting.Add(machine.FolderPath);
             Begin(machine.FolderPath, operation);
 
             try
@@ -694,6 +718,7 @@ namespace Pomona.ViewModels
             }
             finally
             {
+                restarting.Remove(machine.FolderPath);
                 End(machine.FolderPath, operation);
             }
         }

@@ -84,6 +84,18 @@ namespace Pomona.Services
             return RunAsync("snapshot", flag, name, disk);
         }
 
+        /// <summary>Misafirin gördüğü disk boyutu (bayt).</summary>
+        public async Task<long> VirtualSizeAsync(string disk)
+        {
+            using JsonDocument document = JsonDocument.Parse(await RunAsync("info", "--output=json", disk));
+
+            return document.RootElement.GetProperty("virtual-size").GetInt64();
+        }
+
+        /// <summary>Yalnızca büyütür; qemu-img küçültmeyi ayrıca izin istemeden yapmaz.</summary>
+        public Task GrowAsync(string disk, int gigabytes) =>
+            RunAsync("resize", disk, gigabytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "G");
+
         /// <summary>Diski yalnızca okur; onarım istenmez.</summary>
         public async Task<DiskCheck> CheckAsync(string disk)
         {

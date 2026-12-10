@@ -35,6 +35,8 @@
 | ▶️ **Tek tıkla yönetim** | Başlat, durdur, yeniden başlat; durum ve kaynak kullanımı kartlarda. |
 | 🖥️ **Donanım uyumluluğu** | İşlemci, bellek, disk, ekran kartı ve sanallaştırma desteği; size uygun ayar önerisi. |
 | 🗂️ **Anlık görüntü ve yedek** | Anlık görüntü alma, yedekleme, geri yükleme ve klonlama. |
+| 💽 **Disk ve imajlar** | Sanal diski büyütme; indirilen macOS imajlarını görüp silme. |
+| 🔔 **Bildirim alanı** | Pencereyi açmadan başlatıp kapatma; makine kapanınca bildirim. |
 | 🔍 **Mevcut makineleri bulma** | reims-ctl ile daha önce oluşturduğunuz makineleri tarayıp listeler. |
 | 📖 **Kurulum rehberi** | macOS kurulumunu adım adım anlatır; bitince installer'ı çıkarmayı hatırlatır. |
 | 🪟 **Makine denetim çubuğu** | Başlıksız makine penceresi; kapatma, yeniden başlatma ve otomatik gizlenen çubuklu tam ekran. |

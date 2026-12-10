@@ -60,3 +60,17 @@ Pomona ile hiç yedeklenmemiş veya 30 gündür yedeklenmemiş makinede bir hat�
 2. [Bir kayıt açın](https://github.com/EmirHanDinc/Pomona/issues): ne yaparken ne olduğu, ekran görüntüsü ve rapor.
 
 Güvenlik açıklarını herkese açık kayıtta anlatmayın: [SECURITY.md](../SECURITY.md).
+
+## Diski büyütme
+
+1. Makineyi kapatın ve önce yedek alın.
+2. Makinenin **Yönetim** sekmesinde **Diski Büyüt** bölümüne yeni boyutu GB olarak yazın. Disk küçültülemez.
+3. Makineyi başlatın, macOS'ta **Terminal**'i açıp sırayla yazın:
+   - `diskutil list` — "Apple_APFS Container" satırının adını bulun (genelde `disk0s2`).
+   - `diskutil repairDisk disk0` — sorulunca `y`.
+   - `diskutil apfs resizeContainer disk0s2 0`
+
+## İndirilen imajlar ve bildirim alanı
+
+- **Ayarlar → İndirilen macOS imajları** listesinden artık gerekmeyen kurulum dosyalarını silebilirsiniz. Bir makineye takılı imaj silinmez.
+- Saat yanındaki Pomona simgesine sağ tıklayarak makine başlatıp kapatabilirsiniz. Pencereyi kapatınca programın orada kalmasını isterseniz Ayarlar'dan açın.

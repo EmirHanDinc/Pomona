@@ -122,6 +122,28 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource SectionPanel}"
+                        DataContext="{Binding DataContext.Downloads, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <StackPanel>
+                        <TextBlock Text="{s:T 'İNDİRİLEN macOS İMAJLARI'}" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Note}"/>
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <Button DockPanel.Dock="Right" Content="{s:T 'Sil'}" Command="{Binding Delete}"
+                                                Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Path}"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource SectionPanel}">
                     <StackPanel>
                         <TextBlock Text="{s:T 'TARAMA KONUMLARI'}" Style="{StaticResource SectionLabel}"/>
@@ -174,6 +196,8 @@
                                   IsChecked="{Binding ScanOnStartup}" Margin="0,0,0,10"/>
                         <CheckBox Content="{s:T 'Windows açılışında Pomona\'yı başlat (sanal makine başlatılmaz)'}"
                                   IsChecked="{Binding StartWithWindows}" Margin="0,0,0,10"/>
+                        <CheckBox Content="{s:T 'Pencere kapatılınca bildirim alanında çalışmaya devam et'}"
+                                  IsChecked="{Binding CloseToTray}" Margin="0,0,0,10"/>
                         <CheckBox Content="{s:T 'Açılışta yeni Pomona sürümünü denetle (GitHub\'a sorulur)'}"
                                   IsChecked="{Binding CheckForUpdates}" Margin="0,0,0,10"/>
                         <CheckBox Content="{s:T 'Makine çalışırken Windows kapanışını beklet ve uykuyu engelle'}"

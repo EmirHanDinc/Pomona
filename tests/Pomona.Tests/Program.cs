@@ -359,11 +359,24 @@ try
     Check("kapanınca işlemci ve bellek uygulanır, disk değişmez",
         fake.Commands.SequenceEqual(new[] { "set ayarlanacak --cpus 6 --memory 12G" }));
     Check("geri alma bilgisi saklanır", reports.For(tuned).Undo == new PerfUndo(8, 16384, "ahci"));
+    var closedNames = new List<string>();
+    main.MachineStopped += closedNames.Add;
+    fake.State = Pomona.Models.VmState.Running;
+    await main.RefreshStatesAsync();
+    fake.State = Pomona.Models.VmState.Stopped;
+    await main.RefreshStatesAsync();
+    await main.RefreshStatesAsync();
+    Check("kapanan makine bir kez bildirilir", closedNames.Count == 1);
     await main.RefreshStatesAsync();
     Check("makine kapanınca koruma kalkar", main.ProtectionReason == null);
 
     // Disk bağlantısı değişmeden önce gerçek qemu-img ile anlık görüntü alınır.
-    string qemuImg = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\.local\share\reims-ctl\qemu\current\bin\qemu-img.exe");
+    string qemuImg = ComponentLocator.CreateDefault().Find().QemuImg;
+
+    // reims-ctl kurulu olmasa da elde bir qemu-img varsa disk testleri atlanmaz.
+    string qemuFolder = Environment.ExpandEnvironmentVariables(@"%USERPROFILE%\.local\share\reims-ctl\qemu");
+    if (!File.Exists(qemuImg) && Directory.Exists(qemuFolder))
+        qemuImg = Directory.GetFiles(qemuFolder, "qemu-img.exe", SearchOption.AllDirectories).FirstOrDefault() ?? qemuImg;
 
     if (File.Exists(qemuImg))
     {
@@ -411,6 +424,70 @@ try
         Check("bozuk disk bildirilir", (await tool.CheckAsync(checkedDisk)).Corruptions > 0);
         Check("denetim diski değiştirmez", File.ReadAllBytes(checkedDisk).AsSpan().SequenceEqual(damaged));
     }
+
+    // --- Diski büyütme (yalnızca geçici klasördeki deneme diski) ---
+    if (File.Exists(qemuImg))
+    {
+        var grower = new SnapshotTool(qemuImg);
+        string small = Path.Combine(temp, "buyut.qcow2");
+        System.Diagnostics.Process.Start(qemuImg, new[] { "create", "-f", "qcow2", small, "1G" }).WaitForExit();
+        await grower.GrowAsync(small, 2);
+        Check("disk büyür", await grower.VirtualSizeAsync(small) == 2L << 30);
+        bool shrunk = true;
+        try { await grower.GrowAsync(small, 1); }
+        catch (IOException) { shrunk = false; }
+        Check("disk küçültülmez", !shrunk && await grower.VirtualSizeAsync(small) == 2L << 30);
+    }
+
+    // --- İndirilen imajlar ---
+    string images = Folder("imajlar");
+    string attached = Path.Combine(images, "takili.img");
+    string spare = Path.Combine(images, "bos.dmg.part");
+    File.WriteAllBytes(attached, new byte[10]);
+    File.WriteAllBytes(spare, new byte[10]);
+    File.WriteAllText(Path.Combine(images, ".lock"), "");
+    string owner = Folder("imaj sahibi");
+    File.WriteAllText(Path.Combine(owner, "vm.toml"), "name = \"sahip\"\n[q35]\ninstaller = '" + attached + "'\n");
+    var owners = new[] { new VirtualMachineViewModel(Pomona.Models.VirtualMachine.FromFolder(owner)) };
+    var warnings = new List<string>();
+    bool creating = false;
+    var downloads = new DownloadsViewModel(new[] { images }, () => owners, () => creating, _ => true,
+        warnings.Add, new AppLog());
+    downloads.Refresh();
+    Check("imajlar ve yarım indirmeler listelenir", downloads.Items.Count == 2);
+    downloads.Delete(attached);
+    Check("takılı imaj silinmez", File.Exists(attached) && warnings.Count == 1);
+    creating = true;
+    downloads.Delete(spare);
+    Check("oluşturma sürerken silinmez", File.Exists(spare));
+    creating = false;
+    downloads.Delete(spare);
+    Check("onaylanan imaj silinir", !File.Exists(spare) && downloads.Items.Count == 1);
+
+    // --- Tek kopya ---
+    string instanceName = "Pomona.Test." + Guid.NewGuid().ToString("N");
+    var asked = new ManualResetEventSlim();
+    using (SingleInstance first = SingleInstance.TryAcquire(instanceName, TimeSpan.Zero)!)
+    {
+        first.OnShowRequested(asked.Set);
+        SingleInstance? second = null;
+        var other = new Thread(() => second = SingleInstance.TryAcquire(instanceName, TimeSpan.Zero));
+        other.Start();
+        other.Join();
+        Check("ikinci kopya açılmaz, ilkine haber verir", second == null && asked.Wait(5000));
+    }
+
+    // --- WSM güncellemesi "current" bağlantısını kaldırırsa ---
+    string profile = Folder("profil");
+    string versionedBin = Directory.CreateDirectory(
+        Path.Combine(profile, ".local", "share", "reims-ctl", "qemu", "20261207-x", "bin")).FullName;
+    string cargo = Directory.CreateDirectory(Path.Combine(profile, ".cargo", "bin")).FullName;
+    foreach (string program in new[] { Path.Combine(versionedBin, "qemu-system-x86_64.exe"),
+                 Path.Combine(cargo, "reims-ctl.exe"), Path.Combine(cargo, "reims-util.exe") })
+        File.WriteAllText(program, "");
+    ComponentSet found = new ComponentLocator(Folder("yerel"), profile).Find();
+    Check("sürüm klasöründeki QEMU bulunur", found.IsComplete && found.Managed &&
+        found.QemuSystem.StartsWith(versionedBin, StringComparison.OrdinalIgnoreCase));
 
     // --- Yedek doğrulama ---
     string original = Folder("asil");

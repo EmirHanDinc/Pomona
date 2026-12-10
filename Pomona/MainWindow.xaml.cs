@@ -26,6 +26,7 @@ namespace Pomona
         };
 
         private readonly DispatcherTimer rescanTimer = new();
+        private bool exiting;
 
         /// <summary>Parametresiz kullanımda ayarlar ve günlük yalnızca bellekte tutulur.</summary>
         public MainWindow(SettingsStore? store = null, AppLog? log = null)
@@ -138,6 +139,13 @@ namespace Pomona
                 string? reason = store.Current.ProtectRunning ? viewModel.ProtectionReason : null;
                 bool was = protection.Reason != null;
 
+                // Gizliyken başlatılan makine için pencere görev çubuğuna döner.
+                if (reason != null && IsLoaded && !IsVisible)
+                {
+                    WindowState = WindowState.Minimized;
+                    Show();
+                }
+
                 if (protection.Set(reason) && was != (reason != null))
                 {
                     log.Info("Pomona", reason != null
@@ -223,6 +231,20 @@ namespace Pomona
                     return;
                 }
 
+                // Bildirim alanında kalma: Çıkış ve güncelleme bu yoldan geçmez.
+                if (!exiting && store.Current.CloseToTray)
+                {
+                    e.Cancel = true;
+
+                    // Gizli pencere Windows kapanışını bekletemez; koruma sürerken küçültülür.
+                    if (protection.Reason != null)
+                        WindowState = WindowState.Minimized;
+                    else
+                        Hide();
+
+                    return;
+                }
+
                 if (!viewModel.Create.IsRunning)
                     return;
 
@@ -233,11 +255,29 @@ namespace Pomona
                 else
                 {
                     e.Cancel = true;
+                    exiting = false;
                 }
+            };
+
+            var tray = new TrayIcon(
+                () => viewModel.Machines, viewModel.StartCommand, viewModel.ShutdownCommand, ShowAgain,
+                () =>
+                {
+                    exiting = true;
+                    ShowAgain();
+                    Close();
+                });
+
+            viewModel.MachineStopped += name =>
+            {
+                if (!IsActive)
+                    tray.Notify("Pomona", L.F("{0} kapandı.", name));
             };
 
             Closed += (_, _) =>
             {
+                tray.Dispose();
+
                 foreach (EmulatorBar bar in bars.Values.ToArray())
                     bar.Close();
 
@@ -293,8 +333,11 @@ namespace Pomona
                 ShowAgain();
         }
 
-        private void ShowAgain()
+        public void ShowAgain()
         {
+            if (!IsVisible)
+                Show();
+
             if (WindowState == WindowState.Minimized)
                 SystemCommands.RestoreWindow(this);
 
@@ -306,7 +349,7 @@ namespace Pomona
         {
             bool minimized = WindowState == WindowState.Minimized;
 
-            if (minimized)
+            if (minimized || !IsVisible)
                 ShowAgain();
 
             bool result = show();

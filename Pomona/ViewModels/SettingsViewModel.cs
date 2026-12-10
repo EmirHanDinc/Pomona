@@ -46,6 +46,7 @@ namespace Pomona.ViewModels
         private bool checkForUpdates;
         private bool protectRunning;
         private bool emulatorControls;
+        private bool closeToTray;
         private string language = "";
         private string? selectedLocation;
         private string status = "";
@@ -134,6 +135,7 @@ namespace Pomona.ViewModels
         public bool CheckForUpdates { get => checkForUpdates; set => Set(ref checkForUpdates, value); }
         public bool ProtectRunning { get => protectRunning; set => Set(ref protectRunning, value); }
         public bool EmulatorControls { get => emulatorControls; set => Set(ref emulatorControls, value); }
+        public bool CloseToTray { get => closeToTray; set => Set(ref closeToTray, value); }
         public ComponentUpdateViewModel? Components => options.Components;
         public string Language { get => language; set => Set(ref language, value); }
 
@@ -171,6 +173,7 @@ namespace Pomona.ViewModels
             CheckForUpdates = saved.CheckForUpdates;
             ProtectRunning = saved.ProtectRunning;
             EmulatorControls = saved.EmulatorControls;
+            CloseToTray = saved.CloseToTray;
             Language = saved.Language;
             Status = "";
 
@@ -236,6 +239,7 @@ namespace Pomona.ViewModels
                 CheckForUpdates = CheckForUpdates,
                 ProtectRunning = ProtectRunning,
                 EmulatorControls = EmulatorControls,
+                CloseToTray = CloseToTray,
                 Language = Language
             };
 
