@@ -83,7 +83,12 @@ namespace Pomona.Services
                 : cores.Where(c => c.Class == fastest).Sum(c => c.Threads);
         }
 
-        private static double? FreeDisk(string directory)
+        /// <summary>Disk dolarken sanal disk büyüyemez ve misafirin dosya sistemi bozulabilir.</summary>
+        public const double LowDiskGiB = 10;
+
+        public static bool DiskIsLow(double? freeGiB) => freeGiB is < LowDiskGiB;
+
+        public static double? FreeDisk(string directory)
         {
             try
             {

@@ -314,6 +314,48 @@ try
             fake.Commands.SequenceEqual(new[] { "set ayarlanacak --disk-controller nvme" }));
     }
 
+    Check("az disk uyarısı yalnızca eşiğin altında",
+        HostResources.DiskIsLow(9.9) && !HostResources.DiskIsLow(10) && !HostResources.DiskIsLow(null));
+    Check("makine klasörünün diski okunur", HostResources.FreeDisk(temp) > 0);
+
+    // --- Disk denetimi ---
+    Check("denetim sonucu okunur",
+        DiskCheck.Parse(3, "{\"leaks\": 4}") == new DiskCheck(0, 4) &&
+        DiskCheck.Parse(2, "{}") == new DiskCheck(1, 0));
+
+    if (File.Exists(qemuImg))
+    {
+        var tool = new SnapshotTool(qemuImg);
+        string checkedDisk = Path.Combine(temp, "denetim.qcow2");
+        System.Diagnostics.Process.Start(qemuImg, new[] { "create", "-f", "qcow2", "-o", "preallocation=metadata", checkedDisk, "4M" }).WaitForExit();
+        Check("sağlam diskte hata yok", await tool.CheckAsync(checkedDisk) == new DiskCheck(0, 0));
+
+        // Referans sayaçları silinir: dolu kümeler boş görünür.
+        using (var stream = File.OpenWrite(checkedDisk))
+        {
+            stream.Position = 0x20000;
+            stream.Write(new byte[0x10000]);
+        }
+
+        byte[] damaged = File.ReadAllBytes(checkedDisk);
+        Check("bozuk disk bildirilir", (await tool.CheckAsync(checkedDisk)).Corruptions > 0);
+        Check("denetim diski değiştirmez", File.ReadAllBytes(checkedDisk).AsSpan().SequenceEqual(damaged));
+    }
+
+    // --- Yedek doğrulama ---
+    string original = Folder("asil");
+    File.WriteAllText(Path.Combine(original, "vm.toml"), "name = \"asil\"\ndisk = \"disk.qcow2\"\n");
+    File.WriteAllBytes(Path.Combine(original, "disk.qcow2"), new byte[] { 1, 2, 3, 4 });
+    var silent = new Progress<string>(_ => { });
+    string copy = await VmBackup.CopyAsync(
+        Pomona.Models.VirtualMachine.FromFolder(original), Path.Combine(temp, "yedekler"), silent, default);
+    Check("sağlam yedek doğrulanır", await VmBackup.VerifyAsync(copy, silent, default) is { Count: 0 });
+    File.WriteAllBytes(Path.Combine(copy, "disk.qcow2"), new byte[] { 1, 2, 3, 5 });
+    File.Delete(Path.Combine(copy, "vm.toml"));
+    Check("değişen ve silinen dosya bildirilir",
+        (await VmBackup.VerifyAsync(copy, silent, default))!.Order().SequenceEqual(new[] { "disk.qcow2", "vm.toml" }));
+    Check("listesiz klasör denetlenmez", await VmBackup.VerifyAsync(original, silent, default) == null);
+
     // --- Koruma: Windows'a istek yalnızca durum değişince gider ---
     var guard = new FakeGuard();
     var protection = new RunProtection(guard);

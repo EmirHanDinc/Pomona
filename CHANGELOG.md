@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## 0.6.0
+
+- Disk alanı uyarısı: makinenin bulunduğu sürücüde 10 GB'tan az yer kaldıysa makine başlatılmadan önce sorulur.
+- Disk sağlığı denetimi: Makine ekranındaki **Diski Denetle**, kapalı makinenin qcow2 diskini bozulmaya karşı denetler; hiçbir şeyi onarmaz veya değiştirmez.
+- Yedek doğrulama: yedekle birlikte her dosyanın SHA-256 özeti kaydedilir; geri yüklemeden önce karşılaştırılır, değişen veya eksik dosya varsa sorulur. Eski yedekler eskisi gibi geri yüklenir.
+
+*English: low disk space warning, read-only disk health check and SHA-256 verification of backups before restore.*
+
 ## 0.5.0
 
 - Çalışan makine koruması: makine çalışırken Windows kapatılır veya yeniden başlatılırsa uyarır ve bekletir, bilgisayar boşta uykuya geçmez (Ayarlar'dan kapatılabilir). Pomona açıkken geçerlidir.

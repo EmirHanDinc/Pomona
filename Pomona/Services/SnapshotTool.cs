@@ -16,6 +16,26 @@ namespace Pomona.Services
 
     public enum SnapshotAction { Create, Apply, Delete }
 
+    /// <summary>qemu-img check sonucu. Sızıntı yalnızca yer kaplar; bozulma veri kaybıdır.</summary>
+    public sealed record DiskCheck(long Corruptions, long Leaks)
+    {
+        // Çıkış kodları: 0 temiz, 2 bozuk, 3 yalnızca sızıntı. Diğerleri denetimin yapılamadığını gösterir.
+        public static DiskCheck Parse(int exitCode, string json)
+        {
+            if (exitCode is not (0 or 2 or 3))
+                throw new IOException(L.T("Disk denetlenemedi."));
+
+            using JsonDocument document = JsonDocument.Parse(json);
+
+            long Count(string name) =>
+                document.RootElement.TryGetProperty(name, out JsonElement value) ? value.GetInt64() : 0;
+
+            long corruptions = Count("corruptions");
+
+            return new DiskCheck(exitCode == 2 ? Math.Max(1, corruptions) : corruptions, Count("leaks"));
+        }
+    }
+
     /// <summary>
     /// qcow2 iç anlık görüntüleri (qemu-img). Windows'ta QEMU dosya kilidi
     /// kullanmadığı için çağıran, makinenin durduğunu doğrulamak zorundadır.
@@ -64,8 +84,29 @@ namespace Pomona.Services
             return RunAsync("snapshot", flag, name, disk);
         }
 
+        /// <summary>Diski yalnızca okur; onarım istenmez.</summary>
+        public async Task<DiskCheck> CheckAsync(string disk)
+        {
+            (int exitCode, string output, string error) = await ExecuteAsync("check", "--output=json", disk);
+
+            if (exitCode is not (0 or 2 or 3))
+                throw new IOException(L.T("qemu-img hata verdi: ") + error.Trim());
+
+            return DiskCheck.Parse(exitCode, output);
+        }
+
+        private async Task<string> RunAsync(params string[] arguments)
+        {
+            (int exitCode, string output, string error) = await ExecuteAsync(arguments);
+
+            if (exitCode != 0)
+                throw new IOException(L.T("qemu-img hata verdi: ") + error.Trim());
+
+            return output;
+        }
+
         // İptal edilmez: yarıda kesilen yazma disk imajını bozabilir.
-        private Task<string> RunAsync(params string[] arguments) => Task.Run(async () =>
+        private Task<(int ExitCode, string Output, string Error)> ExecuteAsync(params string[] arguments) => Task.Run(async () =>
         {
             if (!File.Exists(executable))
                 throw new IOException(L.T("qemu-img bulunamadı: ") + executable);
@@ -93,10 +134,7 @@ namespace Pomona.Services
 
                 await process.WaitForExitAsync();
 
-                if (process.ExitCode != 0)
-                    throw new IOException(L.T("qemu-img hata verdi: ") + (await error).Trim());
-
-                return await output;
+                return (process.ExitCode, await output, await error);
             }
             catch (Win32Exception ex)
             {

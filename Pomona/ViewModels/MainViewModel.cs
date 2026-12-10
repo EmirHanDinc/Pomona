@@ -607,6 +607,15 @@ namespace Pomona.ViewModels
                 return;
             }
 
+            // Sanal disk kullandıkça büyür; Windows'ta yer bitince misafirin diski bozulabilir.
+            double? freeDisk = HostResources.FreeDisk(machine.FolderPath);
+
+            if (HostResources.DiskIsLow(freeDisk) && !confirm(
+                L.F("\"{0}\" makinesinin bulunduğu diskte yalnızca {1:0.#} GB yer kaldı.\n\nSanal disk dolarken Windows'ta yer biterse macOS'un dosya sistemi bozulabilir. Önce yer açmanız önerilir. Yine de başlatılsın mı?", machine.Name, freeDisk)))
+            {
+                return;
+            }
+
             var operation = new VmOperation(L.T("Başlatılıyor…"));
             Begin(machine.FolderPath, operation);
 

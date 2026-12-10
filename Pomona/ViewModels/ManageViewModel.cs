@@ -104,6 +104,7 @@ namespace Pomona.ViewModels
             DeleteSnapshotCommand = Command(
                 () => SnapshotAsync(SnapshotAction.Delete, SelectedSnapshot!.Name),
                 () => CanModify && SelectedSnapshot != null);
+            CheckDiskCommand = Command(CheckDiskAsync, () => CanModify);
             UnregisterCommand = Command(UnregisterAsync, () => CanModify);
             DeleteCommand = Command(
                 DeleteAsync,
@@ -145,6 +146,7 @@ namespace Pomona.ViewModels
         public RelayCommand CreateSnapshotCommand { get; }
         public RelayCommand ApplySnapshotCommand { get; }
         public RelayCommand DeleteSnapshotCommand { get; }
+        public RelayCommand CheckDiskCommand { get; }
         public RelayCommand UnregisterCommand { get; }
         public RelayCommand DeleteCommand { get; }
         public RelayCommand RestoreCommand { get; }
@@ -491,6 +493,16 @@ namespace Pomona.ViewModels
 
             async Task<bool> Create()
             {
+                // Listesi olan yedek, kopyalanmadan önce karşılaştırılır.
+                IReadOnlyList<string>? changed =
+                    await VmBackup.VerifyAsync(source, Report(), cancellation!.Token);
+
+                if (changed is { Count: > 0 } && !confirm(
+                    L.F("Bu yedekteki şu dosyalar yedek alındığı andakiyle AYNI DEĞİL:\n{0}\n\nDosyalar bozulmuş veya sonradan değiştirilmiş olabilir. Yine de geri yüklensin mi?", string.Join("\n", changed))))
+                {
+                    return false;
+                }
+
                 if (!await ExecuteAsync(arguments))
                     return false;
 
@@ -557,6 +569,38 @@ namespace Pomona.ViewModels
 
                 Status = L.T("Anlık görüntü işlemi tamamlandı.");
                 SnapshotName = "";
+                return true;
+            }), cancellable: false);
+        }
+
+        private async Task CheckDiskAsync()
+        {
+            VirtualMachineViewModel target = machine!;
+
+            if (target.Model.Settings.GetValueOrDefault(".disk_format", "qcow2") != "qcow2")
+            {
+                showWarning(L.T("Disk denetimi yalnızca qcow2 disklerde desteklenir."));
+                return;
+            }
+
+            string disk = Path.Combine(target.FolderPath, target.Model.Disk);
+
+            await LongAsync(() => run(target, L.T("Disk denetleniyor…"), true, async _ =>
+            {
+                DiskCheck check = await snapshotTool.CheckAsync(disk);
+
+                if (check.Corruptions > 0)
+                {
+                    Status = L.T("Diskte bozulma bulundu.");
+                    showWarning(L.F("{0}: diskte {1} bozulma bulundu. Hiçbir şey değiştirilmedi.\n\nMakineyi başlatmadan önce klasörünün yedeğini alın; sağlam bir yedeğiniz veya anlık görüntünüz varsa ona dönmeyi düşünün.", target.Name, check.Corruptions));
+                }
+                else
+                {
+                    Status = check.Leaks > 0
+                        ? L.F("Disk sağlam; {0} kullanılmayan küme yer kaplıyor (veri kaybı yok).", check.Leaks)
+                        : L.T("Disk sağlam: hata bulunmadı.");
+                }
+
                 return true;
             }), cancellable: false);
         }

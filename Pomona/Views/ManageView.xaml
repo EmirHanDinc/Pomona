@@ -111,6 +111,10 @@
                             Command="{Binding CreateSnapshotCommand}"/>
                     <TextBox Text="{Binding SnapshotName, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"/>
                 </DockPanel>
+                <TextBlock Text="{s:T 'DİSK SAĞLIĞI'}" Style="{StaticResource SectionLabel}" Margin="0,18,0,6"/>
+                <TextBlock Text="{s:T 'Sanal disk dosyasının yapısını denetler; hiçbir şeyi değiştirmez. macOS içindeki dosya sistemini denetlemez.'}"
+                           Style="{StaticResource Note}"/>
+                <Button Content="{s:T 'Diski Denetle'}" Command="{Binding CheckDiskCommand}" HorizontalAlignment="Left"/>
             </StackPanel>
         </Border>
 

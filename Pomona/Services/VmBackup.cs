@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Pomona.Models;
@@ -11,8 +12,11 @@ namespace Pomona.Services
     /// <summary>Durmuş bir makinenin klasörünü kopyalar. Kaynağa yazmaz.</summary>
     public static class VmBackup
     {
-        // Çalışma anına ait dosyalar yedeğe alınmaz.
-        private static readonly string[] Skipped = { "qemu.pid", "qmp.sock" };
+        /// <summary>Yedekteki dosyaların SHA-256 listesi.</summary>
+        public const string Manifest = "pomona-checksums.sha256";
+
+        // Çalışma anına ait dosyalar yedeğe alınmaz; liste her yedekte yeniden yazılır.
+        private static readonly string[] Skipped = { "qemu.pid", "qmp.sock", Manifest };
 
         /// <returns>Oluşturulan yedek klasörü.</returns>
         public static Task<string> CopyAsync(
@@ -54,6 +58,7 @@ namespace Pomona.Services
                 var buffer = new byte[4 * 1024 * 1024];
                 long done = 0;
                 int shown = -1;
+                var sums = new List<string>();
 
                 foreach (FileInfo file in files)
                 {
@@ -66,10 +71,12 @@ namespace Pomona.Services
                     await using var output = new FileStream(
                         destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
 
+                    using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     int read;
 
                     while ((read = await input.ReadAsync(buffer, cancellation)) > 0)
                     {
+                        hash.AppendData(buffer, 0, read);
                         await output.WriteAsync(buffer.AsMemory(0, read), cancellation);
                         done += read;
 
@@ -81,8 +88,12 @@ namespace Pomona.Services
                             progress.Report(L.F("Kopyalanıyor: %{0} · {1}", percent, file.Name));
                         }
                     }
+
+                    sums.Add(Convert.ToHexString(hash.GetHashAndReset()) + "  " +
+                        Path.GetRelativePath(source, file.FullName));
                 }
 
+                await File.WriteAllLinesAsync(Path.Combine(partial, Manifest), sums, cancellation);
                 Directory.Move(partial, target);
                 return target;
             }
@@ -101,6 +112,48 @@ namespace Pomona.Services
 
                 throw;
             }
+        });
+
+        /// <summary>
+        /// Yedek alındıktan sonra bozulan, değişen veya kaybolan dosyalar.
+        /// Listesi olmayan (eski) yedeklerde null.
+        /// </summary>
+        public static Task<IReadOnlyList<string>?> VerifyAsync(
+            string folder, IProgress<string> progress, CancellationToken cancellation) =>
+            Task.Run<IReadOnlyList<string>?>(async () =>
+        {
+            string manifest = Path.Combine(folder, Manifest);
+
+            if (!File.Exists(manifest))
+                return null;
+
+            var changed = new List<string>();
+
+            foreach (string line in await File.ReadAllLinesAsync(manifest, cancellation))
+            {
+                if (line.Length == 0)
+                    continue;
+
+                // "64 onaltılık hane, iki boşluk, göreli yol"
+                string name = line.Length > 66 ? line[66..] : line;
+                string path = Path.Combine(folder, name);
+
+                if (line.Length <= 66 || !IsInside(path, folder) || !File.Exists(path))
+                {
+                    changed.Add(name);
+                    continue;
+                }
+
+                progress.Report(L.F("Yedek doğrulanıyor: {0}", name));
+
+                await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                string actual = Convert.ToHexString(await SHA256.HashDataAsync(input, cancellation));
+
+                if (!actual.Equals(line[..64], StringComparison.OrdinalIgnoreCase))
+                    changed.Add(name);
+            }
+
+            return changed;
         });
 
         public static bool IsInside(string path, string folder)
