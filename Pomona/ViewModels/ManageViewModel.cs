@@ -12,7 +12,8 @@ namespace Pomona.ViewModels
     public sealed record ManageOptions(
         string QemuImg, Func<string, string?> PickFolder, bool CustomVmDirectory = false,
         Func<PerfHost>? PerfProbe = null, Func<Task<string?>>? ListGpus = null, Action? OpenDisplaySettings = null,
-        PerformanceStore? Reports = null, Func<int, PerfSample?>? Sample = null);
+        PerformanceStore? Reports = null, Func<int, PerfSample?>? Sample = null,
+        BackupHistory? Backups = null);
 
     /// <summary>
     /// Makineyi kilitleyip durumunu yeniden doğrulayan, sonra işi çalıştıran köprü.
@@ -78,6 +79,7 @@ namespace Pomona.ViewModels
             this.backend = backend;
             snapshotTool = new SnapshotTool(options.QemuImg);
             pickFolder = options.PickFolder;
+            Backups = options.Backups ?? new BackupHistory();
             customDirectory = options.CustomVmDirectory;
             this.vmDirectory = vmDirectory;
             this.pickInstaller = pickInstaller;
@@ -154,6 +156,11 @@ namespace Pomona.ViewModels
         public RelayCommand PickRestoreSourceCommand { get; }
         public RelayCommand ToggleRestoreCommand { get; }
         public RelayCommand CancelCommand { get; }
+
+        /// <summary>Pomona ile alınan son yedeklerin tarihleri.</summary>
+        public BackupHistory Backups { get; }
+
+        public string? BackupReminder => machine?.BackupReminder;
 
         // DURUM
 
@@ -314,6 +321,7 @@ namespace Pomona.ViewModels
                 LoadSettings();
 
             OnPropertyChanged(nameof(InstallerText));
+            OnPropertyChanged(nameof(BackupReminder));
             RefreshPerformance();
             Requery();
         }
@@ -420,6 +428,9 @@ namespace Pomona.ViewModels
                 string folder = await VmBackup.CopyAsync(
                     target.Model, destination, Report(), cancellation!.Token);
 
+                Backups.Remember(target.FolderPath, DateTime.Now);
+                target.LastBackup = DateTime.Now;
+                OnPropertyChanged(nameof(BackupReminder));
                 Status = L.T("Yedek hazır: ") + folder;
                 return true;
             }), cancellable: true);

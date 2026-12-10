@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.7.0
+
+- Yedek hatırlatması: Pomona ile hiç yedeklenmemiş veya 30 gündür yedeklenmemiş makinenin kartında ve sayfasında not görünür.
+
+*English: reminder for machines with no recent backup.*
+
 ## 0.6.0
 
 - Disk alanı uyarısı: makinenin bulunduğu sürücüde 10 GB'tan az yer kaldıysa makine başlatılmadan önce sorulur.

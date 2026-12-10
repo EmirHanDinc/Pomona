@@ -146,6 +146,7 @@ namespace Pomona.ViewModels
             {
                 this.versions.Forget(folder);
                 Manage.Reports.Forget(folder);
+                Manage.Backups.Forget(folder);
 
                 if (version != null)
                     this.versions.Remember(folder, version);
@@ -455,7 +456,7 @@ namespace Pomona.ViewModels
             foreach (VirtualMachine vm in result.Machines)
             {
                 vm.MacVersion = versions.For(vm.FolderPath, vm.Installer);
-                Machines.Add(new VirtualMachineViewModel(vm));
+                Machines.Add(new VirtualMachineViewModel(vm) { LastBackup = Manage.Backups.For(vm.FolderPath) });
             }
 
             ApplyStates();

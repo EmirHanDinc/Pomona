@@ -1,3 +1,4 @@
+using System;
 using Pomona.Models;
 using Pomona.Services;
 
@@ -8,6 +9,7 @@ namespace Pomona.ViewModels
         private VmState state;
         private int? pid;
         private VmOperation? operation;
+        private DateTime? lastBackup;
 
         public VirtualMachineViewModel(VirtualMachine model)
         {
@@ -30,6 +32,19 @@ namespace Pomona.ViewModels
         public string? LoadError => Model.LoadError;
         public string SystemDisplay => Model.MacVersion ?? "macOS";
         public bool HasInstaller => Model.Installer.Length > 0;
+
+        /// <summary>Pomona ile alınan son yedek.</summary>
+        public DateTime? LastBackup
+        {
+            get => lastBackup;
+            set
+            {
+                lastBackup = value;
+                OnPropertyChanged(nameof(BackupReminder));
+            }
+        }
+
+        public string? BackupReminder => BackupHistory.Reminder(lastBackup, DateTime.Now);
 
         /// <summary>İmaj takılıyken gösterilen kurulum adımları (reims-vgpu belgelerine göre).</summary>
         public string InstallGuide

@@ -63,7 +63,8 @@ namespace Pomona
                     () => PerfHost.Read(vmDirectory), reims.GpusAsync,
                     () => OpenPage(new Uri("ms-settings:display-advanced")),
                     new PerformanceStore(AppPaths.PerformanceFile),
-                    pid => PerfSample.Read(pid, vmDirectory)),
+                    pid => PerfSample.Read(pid, vmDirectory),
+                    new BackupHistory(AppPaths.BackupsFile)),
                 new SettingsOptions(
                     store, new RegistryStartup(), PickFolder, PickProgram,
                     components.ReimsCtl, components.QemuSystem,

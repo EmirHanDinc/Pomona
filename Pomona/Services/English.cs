@@ -558,6 +558,8 @@ namespace Pomona.Services
             ["Koruma açık: Windows kapanışı bekletilir, bilgisayar uyumaz."] = "Protection on: Windows shutdown is held back and the PC stays awake.",
             ["Koruma kapandı."] = "Protection off.",
             ["Yedek doğrulanıyor: {0}"] = "Verifying the backup: {0}",
+            ["Pomona ile alınmış yedek yok"] = "No backup taken with Pomona",
+            ["Son yedek {0} gün önce"] = "Last backup {0} days ago",
             ["Bu yedekteki şu dosyalar yedek alındığı andakiyle AYNI DEĞİL:\n{0}\n\nDosyalar bozulmuş veya sonradan değiştirilmiş olabilir. Yine de geri yüklensin mi?"] = "These files in the backup are NOT the same as when it was taken:\n{0}\n\nThey may be damaged or have been changed since. Restore anyway?",
             ["Disk denetlenemedi."] = "The disk could not be checked.",
             ["Disk denetimi yalnızca qcow2 disklerde desteklenir."] = "Disk checks are supported on qcow2 disks only.",

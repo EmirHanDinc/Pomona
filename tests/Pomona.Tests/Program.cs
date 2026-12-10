@@ -356,6 +356,17 @@ try
         (await VmBackup.VerifyAsync(copy, silent, default))!.Order().SequenceEqual(new[] { "disk.qcow2", "vm.toml" }));
     Check("listesiz klasör denetlenmez", await VmBackup.VerifyAsync(original, silent, default) == null);
 
+    // --- Yedek hatırlatması ---
+    var now = new DateTime(2026, 6, 1);
+    Check("yedeği olmayan makine hatırlatılır", BackupHistory.Reminder(null, now) != null);
+    Check("yeni yedekte hatırlatma yok", BackupHistory.Reminder(now.AddDays(-29), now) == null);
+    Check("30 günlük yedek hatırlatılır", BackupHistory.Reminder(now.AddDays(-30), now)!.Contains("30"));
+    string historyFile = Path.Combine(temp, "backups.txt");
+    new BackupHistory(historyFile).Remember(original, now);
+    Check("yedek tarihi saklanır", new BackupHistory(historyFile).For(original.ToUpperInvariant()) == now);
+    new BackupHistory(historyFile).Forget(original);
+    Check("unutulan tarih silinir", new BackupHistory(historyFile).For(original) == null);
+
     // --- Koruma: Windows'a istek yalnızca durum değişince gider ---
     var guard = new FakeGuard();
     var protection = new RunProtection(guard);

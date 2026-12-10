@@ -73,6 +73,18 @@
                 <TextBlock Text="{s:T 'YEDEK VE KLON'}" Style="{StaticResource SectionLabel}"/>
                 <TextBlock Text="{s:T 'Yedek, makine klasörünün tarih damgalı bir kopyasıdır (installer dahil değildir).'}"
                            Style="{StaticResource Note}"/>
+                <TextBlock Text="{Binding BackupReminder}" Margin="0,0,0,10" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Warning}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Label}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding BackupReminder}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
                 <Button Content="{s:T 'Yedekle…'}" HorizontalAlignment="Left" Command="{Binding BackupCommand}"/>
 
                 <TextBlock Text="{s:T 'Klon adı'}" Style="{StaticResource Label}" Margin="0,18,0,6"/>
