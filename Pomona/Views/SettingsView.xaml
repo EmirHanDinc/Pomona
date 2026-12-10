@@ -136,7 +136,9 @@
                         <CheckBox Content="{s:T 'Açılışta yeni Pomona sürümünü denetle (GitHub\'a sorulur)'}"
                                   IsChecked="{Binding CheckForUpdates}" Margin="0,0,0,10"/>
                         <CheckBox Content="{s:T 'Makine çalışırken Windows kapanışını beklet ve uykuyu engelle'}"
-                                  IsChecked="{Binding ProtectRunning}"/>
+                                  IsChecked="{Binding ProtectRunning}" Margin="0,0,0,10"/>
+                        <CheckBox Content="{s:T 'Makine başlayınca Pomona\'yı küçült ve makine penceresine denetim çubuğu ekle'}"
+                                  IsChecked="{Binding EmulatorControls}"/>
                         <TextBlock Text="{s:T 'Düzenli yeniden tarama'}" Style="{StaticResource FieldLabel}"/>
                         <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding RescanChoices}"
                                   DisplayMemberPath="Title" SelectedValuePath="Minutes"

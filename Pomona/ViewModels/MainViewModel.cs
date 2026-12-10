@@ -202,6 +202,9 @@ namespace Pomona.ViewModels
             AddLocationCommand = new RelayCommand(_ => AddLocation());
         }
 
+        /// <summary>Pomona'dan başlatılan makinenin çalıştığı doğrulandı: klasör ve QEMU süreci.</summary>
+        public event Action<string, int>? MachineStarted;
+
         public ObservableCollection<VirtualMachineViewModel> Machines { get; } = new();
         public CreateMachineViewModel Create { get; }
         public DetailsViewModel Details { get; }
@@ -738,10 +741,13 @@ namespace Pomona.ViewModels
                 showWarning(
                     L.F("{0}: başlatma komutu tamamlandı ama makine çalışıyor görünmüyor.\n\nAyrıntı için: reims-ctl logs {1}", name, status.Name));
             }
-            else if (checkWindow != null && CurrentState(path)?.Pid is int pid)
+            else if (CurrentState(path)?.Pid is int pid)
             {
                 // Başlatma işlemi pencere denetimini beklemez.
-                _ = ReportWindowAsync(name, pid);
+                if (checkWindow != null)
+                    _ = ReportWindowAsync(name, pid);
+
+                MachineStarted?.Invoke(path, pid);
             }
         }
 

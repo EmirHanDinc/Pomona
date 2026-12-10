@@ -45,6 +45,7 @@ namespace Pomona.ViewModels
         private bool startWithWindows;
         private bool checkForUpdates;
         private bool protectRunning;
+        private bool emulatorControls;
         private string language = "";
         private string? selectedLocation;
         private string status = "";
@@ -132,6 +133,7 @@ namespace Pomona.ViewModels
         public bool StartWithWindows { get => startWithWindows; set => Set(ref startWithWindows, value); }
         public bool CheckForUpdates { get => checkForUpdates; set => Set(ref checkForUpdates, value); }
         public bool ProtectRunning { get => protectRunning; set => Set(ref protectRunning, value); }
+        public bool EmulatorControls { get => emulatorControls; set => Set(ref emulatorControls, value); }
         public ComponentUpdateViewModel? Components => options.Components;
         public string Language { get => language; set => Set(ref language, value); }
 
@@ -168,6 +170,7 @@ namespace Pomona.ViewModels
             RescanMinutes = saved.RescanMinutes;
             CheckForUpdates = saved.CheckForUpdates;
             ProtectRunning = saved.ProtectRunning;
+            EmulatorControls = saved.EmulatorControls;
             Language = saved.Language;
             Status = "";
 
@@ -232,6 +235,7 @@ namespace Pomona.ViewModels
                 RescanMinutes = RescanMinutes,
                 CheckForUpdates = CheckForUpdates,
                 ProtectRunning = ProtectRunning,
+                EmulatorControls = EmulatorControls,
                 Language = Language
             };
 

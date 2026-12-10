@@ -367,6 +367,21 @@ try
     new BackupHistory(historyFile).Forget(original);
     Check("unutulan tarih silinir", new BackupHistory(historyFile).For(original) == null);
 
+    // --- Makine penceresi: denetim çubuğu üste sığar ---
+    var work = new ScreenRect(0, 0, 1920, 1032);
+    Check("büyük pencere çubuğa yer açacak kadar küçülür",
+        EmulatorWindow.Fit(new ScreenRect(-8, 0, 1920, 1080), work, 46) == new ScreenRect(0, 46, 1920, 986));
+    Check("sığan pencere yerinde kalır",
+        EmulatorWindow.Fit(new ScreenRect(100, 100, 800, 600), work, 46) == new ScreenRect(100, 100, 800, 600));
+
+    var screen = new ScreenRect(0, 0, 1920, 1080);
+    var floating = new ScreenRect(740, 0, 440, 36);
+    Check("imleç üst ortaya gelince çubuk çıkar", EmulatorWindow.Reveal(false, 960, 0, screen, floating));
+    Check("üst köşede (macOS menüsü) çubuk çıkmaz", !EmulatorWindow.Reveal(false, 40, 0, screen, floating));
+    Check("üstün biraz altında çubuk çıkmaz", !EmulatorWindow.Reveal(false, 960, 12, screen, floating));
+    Check("üzerindeyken kalır, uzaklaşınca gizlenir",
+        EmulatorWindow.Reveal(true, 960, 40, screen, floating) && !EmulatorWindow.Reveal(true, 960, 200, screen, floating));
+
     // --- Koruma: Windows'a istek yalnızca durum değişince gider ---
     var guard = new FakeGuard();
     var protection = new RunProtection(guard);

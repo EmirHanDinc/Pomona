@@ -19,6 +19,8 @@ namespace Pomona.Services
         public bool CheckForUpdates { get; init; } = true;
         /// <summary>Makine çalışırken Windows kapanışını bekletir ve uykuyu engeller.</summary>
         public bool ProtectRunning { get; init; } = true;
+        /// <summary>Makine başlayınca Pomona küçülür, makine penceresine denetim çubuğu eklenir.</summary>
+        public bool EmulatorControls { get; init; } = true;
         /// <summary>"tr", "en" veya boş (Windows dili).</summary>
         public string Language { get; init; } = "";
     }

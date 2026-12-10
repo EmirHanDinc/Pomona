@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -17,6 +17,8 @@ namespace Pomona
     {
         protected override void OnStartup(StartupEventArgs e)
         {
+            EmulatorWindow.SetProcessAppId();
+
             base.OnStartup(e);
 
             var log = new AppLog(AppPaths.LogFile);

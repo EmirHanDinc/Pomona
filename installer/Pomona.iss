@@ -48,8 +48,9 @@ Type: dirifempty; Name: "{userprograms}\VM Manager"
 Source: "..\dist\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Pomona"; Filename: "{app}\Pomona.exe"
-Name: "{userdesktop}\Pomona"; Filename: "{app}\Pomona.exe"; Tasks: desktopicon
+; AppUserModelID: makine penceresi görev çubuğunda Pomona ile aynı simgede toplanır.
+Name: "{group}\Pomona"; Filename: "{app}\Pomona.exe"; AppUserModelID: "Pomona.App"
+Name: "{userdesktop}\Pomona"; Filename: "{app}\Pomona.exe"; AppUserModelID: "Pomona.App"; Tasks: desktopicon
 
 [Registry]
 ; Programın Ayarlar ekranından eklenebilen "Windows açılışında başlat" kaydı kaldırılırken silinir.

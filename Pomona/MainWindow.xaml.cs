@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -9,12 +11,14 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using Pomona.Services;
 using Pomona.ViewModels;
+using Pomona.Views;
 
 namespace Pomona
 {
     public partial class MainWindow : Window
     {
         private readonly MainViewModel viewModel;
+        private readonly Dictionary<string, EmulatorBar> bars = new(StringComparer.OrdinalIgnoreCase);
 
         private readonly DispatcherTimer statusTimer = new()
         {
@@ -82,6 +86,13 @@ namespace Pomona
                     ShowInformation),
                 updates,
                 new MacVersions(AppPaths.MacVersionsFile));
+
+            // Çalışan makinenin penceresine denetim çubuğu eklenir.
+            viewModel.MachineStarted += async (folder, pid) =>
+            {
+                if (store.Current.EmulatorControls)
+                    await AttachBarAsync(folder, pid);
+            };
 
             var protection = new RunProtection(
                 new WindowsGuard(() => new WindowInteropHelper(this).Handle));
@@ -184,6 +195,9 @@ namespace Pomona
 
             Closed += (_, _) =>
             {
+                foreach (EmulatorBar bar in bars.Values.ToArray())
+                    bar.Close();
+
                 statusTimer.Stop();
                 rescanTimer.Stop();
                 viewModel.SavePerformance();
@@ -192,6 +206,72 @@ namespace Pomona
                 if (Application.Current != null)
                     Application.Current.SessionEnding -= sessionEnding;
             };
+        }
+
+        private async Task AttachBarAsync(string folder, int pid)
+        {
+            // Makine penceresi süreçten biraz sonra açılır.
+            for (int attempt = 0; attempt < 60; attempt++)
+            {
+                nint window = EmulatorWindow.Find(pid);
+
+                // Ekran dışında tutulan pencere (WSM) için Pomona açık kalır; uyarıyı VmWindow verir.
+                if (window != 0 && EmulatorWindow.VisibleBounds(window).Left > -30000)
+                {
+                    if (bars.Remove(folder, out EmulatorBar? old))
+                        old.Close();
+
+                    var bar = new EmulatorBar(viewModel, folder, window, pid, ShowAgain);
+                    bar.Closed += (_, _) =>
+                    {
+                        if (bars.GetValueOrDefault(folder) == bar)
+                            bars.Remove(folder);
+                    };
+                    bar.WindowGone += OnEmulatorClosed;
+                    bars[folder] = bar;
+
+                    // Pomona küçülünce klavye başka bir programa değil makine penceresine geçsin.
+                    EmulatorWindow.Activate(window);
+                    WindowState = WindowState.Minimized;
+                    return;
+                }
+
+                await Task.Delay(500);
+            }
+        }
+
+        private void OnEmulatorClosed(string folder)
+        {
+            // Yeniden başlatmada pencere kısa süreliğine kapanır; Pomona küçük kalır.
+            bool busy = viewModel.Machines.Any(m =>
+                m.IsBusy && m.FolderPath.Equals(folder, StringComparison.OrdinalIgnoreCase));
+
+            if (!busy && bars.Count == 0)
+                ShowAgain();
+        }
+
+        private void ShowAgain()
+        {
+            if (WindowState == WindowState.Minimized)
+                SystemCommands.RestoreWindow(this);
+
+            Activate();
+        }
+
+        // Onay ve uyarılar küçültülmüş pencerenin arkasında kalmasın.
+        private MessageBoxResult Ask(Func<MessageBoxResult> show)
+        {
+            bool minimized = WindowState == WindowState.Minimized;
+
+            if (minimized)
+                ShowAgain();
+
+            MessageBoxResult result = show();
+
+            if (minimized && bars.Count > 0)
+                WindowState = WindowState.Minimized;
+
+            return result;
         }
 
         private void ScheduleRescan(int minutes)
@@ -269,20 +349,20 @@ namespace Pomona
 
         // Varsayılan düğme "Hayır": yanlışlıkla Enter'a basmak işlem başlatmaz.
         private bool Confirm(string message) =>
-            MessageBox.Show(
+            Ask(() => MessageBox.Show(
                 this,
                 message,
                 "Pomona",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning,
-                MessageBoxResult.No) == MessageBoxResult.Yes;
+                MessageBoxResult.No)) == MessageBoxResult.Yes;
 
         private void ShowWarning(string message) =>
-            MessageBox.Show(
+            Ask(() => MessageBox.Show(
                 this,
                 message,
                 "Pomona",
                 MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+                MessageBoxImage.Warning));
     }
 }

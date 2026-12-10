@@ -2,9 +2,10 @@
 
 ## 0.7.0
 
+- Makine ekranı denetim çubuğu: Pomona'dan başlatılan makinenin penceresi başlıksız açılır, üstünde Yeniden Başlat, Kapat, Gücü Kes, Küçült ve Tam ekran düğmeleri bulunur; tam ekranda çubuk gizlenir ve imleç üst ortaya gelince çıkar; Pomona simge durumuna küçülür (Ayarlar'dan kapatılabilir).
 - Yedek hatırlatması: Pomona ile hiç yedeklenmemiş veya 30 gündür yedeklenmemiş makinenin kartında ve sayfasında not görünür.
 
-*English: reminder for machines with no recent backup.*
+*English: control bar on the machine window with full screen; reminder for machines with no recent backup.*
 
 ## 0.6.0
 
