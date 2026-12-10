@@ -34,6 +34,11 @@ try
 {
     L.Use("tr");
 
+    // --- Vulkan: yükleyici tek başına yetmez ---
+    Check("sürücü kaydı yoksa Vulkan yok", !HostChecks.VulkanUsable(true, new object?[] { null, "", Array.Empty<string>() }));
+    Check("kayıtlı sürücü Vulkan sayılır", HostChecks.VulkanUsable(true, new object?[] { null, new[] { @"C:\x\nv-vk64.json" } }));
+    Check("yükleyici yoksa Vulkan yok", !HostChecks.VulkanUsable(false, new object?[] { @"C:\x\igvk64.json" }));
+
     // --- Makine adları ---
     Check("geçerli ad", VmNames.Problem("macos-1", Array.Empty<string>(), Path.Combine(temp, "yok")) == null);
     Check("boşluklu ad reddedilir", !VmNames.IsValid("mac os"));

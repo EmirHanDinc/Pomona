@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Threading.Tasks;
+using Microsoft.Win32;
 
 namespace Pomona.Services
 {
@@ -138,9 +142,64 @@ namespace Pomona.Services
             return process.ExitCode;
         }
 
-        /// <summary>Ekran kartı sürücüsünün Vulkan yükleyicisi kurulu mu?</summary>
-        public static bool VulkanPresent() =>
-            File.Exists(Path.Combine(Environment.SystemDirectory, "vulkan-1.dll"));
+        /// <summary>
+        /// Vulkan kullanılabilir mi? Yükleyici (vulkan-1.dll) tek başına yetmez; bir ekran
+        /// sürücüsünün de Vulkan sürücüsünü kaydetmiş olması gerekir.
+        /// </summary>
+        public static bool VulkanPresent()
+        {
+            bool loader = File.Exists(Path.Combine(Environment.SystemDirectory, "vulkan-1.dll"));
+
+            try
+            {
+                return VulkanUsable(loader, VulkanDrivers());
+            }
+            catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // Kayıt okunamazsa çalışan bir bilgisayarı yanlışlıkla elemeyelim.
+                return loader;
+            }
+        }
+
+        /// <summary>Girdiler kayıt defterindeki sürücü yollarıdır (metin veya metin listesi).</summary>
+        public static bool VulkanUsable(bool loader, IEnumerable<object?> drivers) =>
+            loader && drivers.Any(entry => entry switch
+            {
+                string path => !string.IsNullOrWhiteSpace(path),
+                string[] paths => paths.Any(path => !string.IsNullOrWhiteSpace(path)),
+                _ => false
+            });
+
+        // Vulkan yükleyicisinin Windows'ta sürücü aradığı yerler.
+        private static IEnumerable<object?> VulkanDrivers()
+        {
+            // Ekran bağdaştırıcıları ve onlara bağlı yazılım bileşenleri.
+            foreach (string deviceClass in new[]
+                     {
+                         "{4d36e968-e325-11ce-bfc1-08002be10318}",
+                         "{5c4c3332-344d-483c-8739-259e934c9cc8}"
+                     })
+            {
+                using RegistryKey? devices = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Control\Class\" + deviceClass);
+
+                foreach (string id in devices?.GetSubKeyNames() ?? Array.Empty<string>())
+                {
+                    // "Properties" alt anahtarı okunamaz; aygıtlar 0000, 0001, ... diye adlanır.
+                    if (!int.TryParse(id, out _))
+                        continue;
+
+                    using RegistryKey? device = devices!.OpenSubKey(id);
+                    yield return device?.GetValue("VulkanDriverName");
+                }
+            }
+
+            // Eski kayıt yeri: değer adı sürücü dosyasının yoludur.
+            using RegistryKey? legacy = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Khronos\Vulkan\Drivers");
+
+            foreach (string path in legacy?.GetValueNames() ?? Array.Empty<string>())
+                yield return path;
+        }
 
         [DllImport("WinHvPlatform.dll")]
         private static extern int WHvGetCapability(

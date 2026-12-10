@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.7.1
+
+- Bilgisayar denetimi: Vulkan sürücüsü kayıtlı değilken artık "Vulkan sürücüsü kurulu" denmiyor.
+
+*English: the compatibility check no longer reports Vulkan as installed when no Vulkan driver is registered.*
+
 ## 0.7.0
 
 - Makine ekranı denetim çubuğu: Pomona'dan başlatılan makinenin penceresi başlıksız açılır, üstünde Yeniden Başlat, Kapat, Gücü Kes, Küçült ve Tam ekran düğmeleri bulunur; tam ekranda çubuk gizlenir ve imleç üst ortaya gelince çıkar; Pomona simge durumuna küçülür (Ayarlar'dan kapatılabilir).
