@@ -37,6 +37,7 @@
 | 🗂️ **Anlık görüntü ve yedek** | Anlık görüntü alma, yedekleme, geri yükleme ve klonlama. |
 | 🔍 **Mevcut makineleri bulma** | reims-ctl ile daha önce oluşturduğunuz makineleri tarayıp listeler. |
 | 📖 **Kurulum rehberi** | macOS kurulumunu adım adım anlatır; bitince installer'ı çıkarmayı hatırlatır. |
+| 🪟 **Makine denetim çubuğu** | Başlıksız makine penceresi; kapatma, yeniden başlatma ve otomatik gizlenen çubuklu tam ekran. |
 | 🌍 **Türkçe ve İngilizce** | Windows dilinize göre açılır; Ayarlar'dan değiştirilebilir. |
 | 🌗 **Koyu ve açık tema** | Windows 11'e yakışan sade arayüz. |
 
@@ -85,6 +86,8 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
 Pomona açılışta GitHub'daki son sürümü sorar ve yenisi varsa kenar çubuğunda gösterir; kendiliğinden bir şey indirmez veya kurmaz. İstemiyorsanız **Ayarlar** ekranından kapatabilirsiniz. Yeni kurulum dosyasını eskisinin üzerine kurmanız yeterlidir.
 
 ## 🩺 Sorun mu var?
+
+Adım adım anlatım ve sık karşılaşılan sorunlar: **[Kullanım ve sorun giderme](docs/KULLANIM.md)**.
 
 **Makine "Çalışıyor" görünüyor ama pencere yok.** WSM kuruluysa makine penceresini ekran dışında tutabiliyor. Saatin yanındaki simgesinden WSM'den tamamen çıkın, makineyi kapatıp yeniden başlatın.
 
