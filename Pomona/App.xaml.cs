@@ -27,10 +27,19 @@ namespace Pomona
             DispatcherUnhandledException += (_, args) =>
             {
                 log.Error(L.T("Uygulama"), args.Exception.ToString());
-                MessageBox.Show(
-                    L.T("Beklenmeyen bir hata oluştu:\n\n") + args.Exception.Message +
-                    L.T("\n\nAyrıntılar günlükte:\n") + AppPaths.LogFile,
-                    "Pomona", MessageBoxButton.OK, MessageBoxImage.Error);
+                string message = L.T("Beklenmeyen bir hata oluştu:\n\n") + args.Exception.Message +
+                    L.T("\n\nAyrıntılar günlükte:\n") + AppPaths.LogFile;
+
+                try
+                {
+                    PromptWindow.Tell(MainWindow, message, PromptKind.Error);
+                }
+                catch (Exception failure)
+                {
+                    // Pencere açılamıyorsa (ör. tema yüklenemediyse) sistem kutusu gösterilir.
+                    log.Error(L.T("Uygulama"), failure.ToString());
+                    MessageBox.Show(message, "Pomona", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
 
                 // Açık pencere yoksa devam edilemez.
                 args.Handled = MainWindow is { IsLoaded: true };
@@ -62,8 +71,8 @@ namespace Pomona
 
             ComponentLocator locator = ComponentLocator.CreateDefault();
 
-            if (!e.Args.Contains("--setup") && settings.Current.CompatibilityAccepted &&
-                locator.Find(settings.Current).IsComplete && HostChecks.HypervisorPlatformReady())
+            if (!NeedsSetup(e.Args.Contains("--setup"), settings.Current.CompatibilityAccepted,
+                    locator.Find(settings.Current).IsComplete))
             {
                 OpenMainWindow(locator, settings, log);
                 return;
@@ -76,8 +85,7 @@ namespace Pomona
                 HostChecks.HypervisorPlatformReady,
                 HostChecks.VulkanPresent,
                 new RuntimeInstaller(new HttpClient { Timeout = TimeSpan.FromMinutes(30) }, locator.RuntimeRoot),
-                message => MessageBox.Show(setup, message, "Pomona", MessageBoxButton.YesNo,
-                    MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes,
+                message => PromptWindow.Ask(setup, message, PromptKind.Question),
                 async () =>
                 {
                     HostSpecs specs = await HostProbe.ReadAsync(
@@ -123,6 +131,13 @@ namespace Pomona
             MainWindow = setup;
             setup.Show();
         }
+
+        /// <summary>
+        /// Kurulum ekranı ilk açılışta veya bileşen eksikken gösterilir. Sanallaştırmanın kapalı
+        /// olması her açılışta kurulumu geri getirmez; makine başlatılırken ayrıca söylenir.
+        /// </summary>
+        public static bool NeedsSetup(bool asked, bool accepted, bool complete) =>
+            asked || !accepted || !complete;
 
         private MainWindow OpenMainWindow(ComponentLocator locator, SettingsStore settings, AppLog log)
         {

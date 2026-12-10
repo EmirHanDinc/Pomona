@@ -5,16 +5,18 @@ using System.Threading.Tasks;
 
 namespace Pomona.Services
 {
-    public sealed record AppUpdate(Version Version, Uri Page);
+    public sealed record AppUpdate(
+        Version Version, Uri Page, Uri? Setup = null, long Size = 0, string? Sha256 = null);
 
     /// <summary>
-    /// GitHub'daki son sürümü sorar. Hiçbir şey indirmez ve kişisel bilgi göndermez;
+    /// GitHub'daki son sürümü sorar. Bu sınıf hiçbir şey indirmez ve kişisel bilgi göndermez;
     /// ulaşılamazsa sessizce "güncelleme yok" sayılır.
     /// </summary>
     public static class UpdateChecker
     {
         private const string Latest = "https://api.github.com/repos/EmirHanDinc/Pomona/releases/latest";
         private const string PagePrefix = "https://github.com/EmirHanDinc/Pomona/releases/";
+        private const string AssetPrefix = PagePrefix + "download/";
 
         public static async Task<AppUpdate?> CheckAsync(HttpClient http, Version current)
         {
@@ -36,6 +38,36 @@ namespace Pomona.Services
             }
         }
 
+        // Yalnızca projenin kendi yayınındaki, özeti bildirilen kurulum dosyası indirilebilir.
+        private static AppUpdate WithSetup(AppUpdate update, JsonElement release)
+        {
+            if (!release.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
+                return update;
+
+            foreach (JsonElement asset in assets.EnumerateArray())
+            {
+                string name = Text(asset, "name");
+                string url = Text(asset, "browser_download_url");
+                string digest = Text(asset, "digest");
+
+                if (name.StartsWith("Pomona-Setup-", StringComparison.Ordinal) &&
+                    name.EndsWith(".exe", StringComparison.Ordinal) &&
+                    url.StartsWith(AssetPrefix, StringComparison.Ordinal) &&
+                    digest.StartsWith("sha256:", StringComparison.Ordinal) && digest.Length == 71 &&
+                    asset.TryGetProperty("size", out JsonElement size) && size.TryGetInt64(out long bytes))
+                {
+                    return update with { Setup = new Uri(url), Size = bytes, Sha256 = digest[7..] };
+                }
+            }
+
+            return update;
+        }
+
+        private static string Text(JsonElement element, string property) =>
+            element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()!
+                : "";
+
         /// <summary>Yayın daha yeni bir sürümse bilgisi, değilse veya anlaşılamıyorsa null.</summary>
         public static AppUpdate? Parse(string json, Version current)
         {
@@ -51,7 +83,7 @@ namespace Pomona.Services
                 return Version.TryParse(tag.TrimStart('v'), out Version? version) &&
                        version > new Version(current.Major, current.Minor, Math.Max(current.Build, 0)) &&
                        page.StartsWith(PagePrefix, StringComparison.Ordinal)
-                    ? new AppUpdate(version, new Uri(page))
+                    ? WithSetup(new AppUpdate(version, new Uri(page)), release)
                     : null;
             }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)

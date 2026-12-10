@@ -48,7 +48,24 @@ namespace Pomona
             var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
             var updates = new UpdateViewModel(
                 () => UpdateChecker.CheckAsync(http, typeof(MainWindow).Assembly.GetName().Version!),
-                OpenPage);
+                OpenPage,
+                // Kaynaktan çalışan kopyanın üstüne kurulum yapılmaz.
+                AppUpdater.IsInstalledCopy(AppContext.BaseDirectory)
+                    ? async (update, percent) =>
+                    {
+                        string setup = await AppUpdater.DownloadAsync(
+                            http, update, Path.Combine(Path.GetTempPath(), "Pomona-guncelleme"), percent);
+
+                        percent.Report(100);
+                        log.Info(L.T("Güncelleme"), L.F("{0} sürümü kuruluyor.", update.Version));
+                        AppUpdater.Run(setup, Environment.ProcessPath!);
+                        Application.Current.Shutdown();
+                    }
+                    : null);
+            updates.Failed = ShowWarning;
+            updates.Blocked = () => viewModel!.ProtectionReason == null
+                ? null
+                : L.T("Güncellemeden önce çalışan makineyi kapatın veya süren işlemin bitmesini bekleyin.");
 
             viewModel = new MainViewModel(
                 locations,
@@ -86,6 +103,25 @@ namespace Pomona
                     ShowInformation),
                 updates,
                 new MacVersions(AppPaths.MacVersionsFile));
+
+            viewModel.SystemCheck = new SystemCheckViewModel(new SystemCheckOptions(
+                () => ComponentLocator.CreateDefault().Find(store.Current),
+                HostChecks.HypervisorPlatformReady,
+                HostChecks.VulkanPresent,
+                HostChecks.EnableHypervisorPlatformAsync,
+                () =>
+                {
+                    if (viewModel.ProtectionReason != null)
+                    {
+                        ShowWarning(L.T("Kurulumu açmadan önce çalışan makineyi kapatın veya süren işlemin bitmesini bekleyin."));
+                        return;
+                    }
+
+                    System.Diagnostics.Process.Start(Environment.ProcessPath!, "--setup").Dispose();
+                    Application.Current.Shutdown();
+                },
+                () => OpenPage(new Uri(Path.Combine(Environment.SystemDirectory, "OptionalFeatures.exe"))),
+                () => OpenPage(new Uri("ms-settings:windowsupdate"))));
 
             // Çalışan makinenin penceresine denetim çubuğu eklenir.
             viewModel.MachineStarted += async (folder, pid) =>
@@ -155,6 +191,13 @@ namespace Pomona
                 if (!viewModel.Manage.IsRunning && !viewModel.Create.IsRunning)
                     await viewModel.ScanAsync();
             };
+
+            viewModel.HypervisorReady = HostChecks.HypervisorPlatformReady;
+            viewModel.ShowFailure = (message, details) => Ask(() =>
+            {
+                PromptWindow.Tell(this, message, PromptKind.Warning, details);
+                return true;
+            });
 
             DataContext = viewModel;
 
@@ -259,14 +302,14 @@ namespace Pomona
         }
 
         // Onay ve uyarılar küçültülmüş pencerenin arkasında kalmasın.
-        private MessageBoxResult Ask(Func<MessageBoxResult> show)
+        private bool Ask(Func<bool> show)
         {
             bool minimized = WindowState == WindowState.Minimized;
 
             if (minimized)
                 ShowAgain();
 
-            MessageBoxResult result = show();
+            bool result = show();
 
             if (minimized && bars.Count > 0)
                 WindowState = WindowState.Minimized;
@@ -320,8 +363,7 @@ namespace Pomona
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
-        private void ShowInformation(string message) =>
-            MessageBox.Show(this, message, "Pomona", MessageBoxButton.OK, MessageBoxImage.Information);
+        private void ShowInformation(string message) => PromptWindow.Tell(this, message);
 
         public void ShowCreatePage() => viewModel.CurrentPage = Page.Create;
 
@@ -347,22 +389,14 @@ namespace Pomona
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
-        // Varsayılan düğme "Hayır": yanlışlıkla Enter'a basmak işlem başlatmaz.
         private bool Confirm(string message) =>
-            Ask(() => MessageBox.Show(
-                this,
-                message,
-                "Pomona",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning,
-                MessageBoxResult.No)) == MessageBoxResult.Yes;
+            Ask(() => PromptWindow.Ask(this, message));
 
         private void ShowWarning(string message) =>
-            Ask(() => MessageBox.Show(
-                this,
-                message,
-                "Pomona",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning));
+            Ask(() =>
+            {
+                PromptWindow.Tell(this, message, PromptKind.Warning);
+                return true;
+            });
     }
 }

@@ -48,7 +48,7 @@
                 <!-- Yeni sürüm -->
                 <Button DockPanel.Dock="Bottom" Margin="4,12,4,0" Style="{StaticResource PrimaryButton}"
                         Content="{Binding Updates.Text}" Command="{Binding Updates.OpenCommand}"
-                        ToolTip="{s:T 'İndirme sayfasını tarayıcıda açar'}">
+                        ToolTip="{Binding Updates.Hint}">
                     <Button.Visibility>
                         <Binding Path="Updates.IsAvailable">
                             <Binding.Converter>
@@ -75,6 +75,23 @@
                     <TextBlock Text="{Binding InfrastructureStatus}" Style="{StaticResource Label}"
                                FontSize="11" TextWrapping="Wrap" MaxHeight="64"/>
                 </DockPanel>
+
+                <!-- Eksik bileşen: tıklanınca Ayarlar açılır -->
+                <Button DockPanel.Dock="Bottom" Margin="4,0,4,12" Padding="10,8" HorizontalContentAlignment="Left"
+                        Command="{Binding NavigateCommand}" CommandParameter="{x:Static vm:Page.Settings}"
+                        ToolTip="{s:T 'Ayarlar\'da açma seçeneklerini gösterir'}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding SystemCheck.HasMissing, FallbackValue=False}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="{Binding SystemCheck.MissingText}" TextWrapping="Wrap" FontSize="11"
+                               Foreground="{DynamicResource Warning}"/>
+                </Button>
 
                 <StackPanel>
                     <RadioButton Style="{StaticResource NavItem}" Tag="&#xE80F;" Content="{s:T 'Genel Bakış'}"
@@ -142,6 +159,17 @@
                             </Style>
                         </views:RestoreView.Style>
                     </views:RestoreView>
+                    <views:CreateProgress DockPanel.Dock="Top" Margin="0,0,0,16" DataContext="{Binding Create}">
+                        <views:CreateProgress.Style>
+                            <Style TargetType="views:CreateProgress">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasProgress}" Value="False">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </views:CreateProgress.Style>
+                    </views:CreateProgress>
                     <views:MachineList/>
                 </DockPanel>
             </Grid>

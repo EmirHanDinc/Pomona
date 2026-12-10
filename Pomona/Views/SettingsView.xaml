@@ -32,6 +32,47 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel MaxWidth="860" HorizontalAlignment="Left" Width="860">
+                <Border Style="{StaticResource SectionPanel}"
+                        DataContext="{Binding DataContext.SystemCheck, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Border.Resources>
+                        <BooleanToVisibilityConverter x:Key="Shown"/>
+                    </Border.Resources>
+                    <StackPanel>
+                        <TextBlock Text="{s:T 'SİSTEM DURUMU'}" Style="{StaticResource SectionLabel}"/>
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,12,0,0">
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="{Binding ActionText}" Command="{Binding Action}" Margin="9,0,0,0"
+                                                    Visibility="{Binding HasAction, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                                            <Button Content="{Binding SecondText}" Command="{Binding Second}" Margin="9,0,0,0"
+                                                    Visibility="{Binding HasSecond, Mode=OneWay, Converter={StaticResource Shown}}"/>
+                                        </StackPanel>
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,5,10,0" VerticalAlignment="Top">
+                                            <Ellipse.Style>
+                                                <Style TargetType="Ellipse">
+                                                    <Setter Property="Fill" Value="{DynamicResource Warning}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Ok}" Value="True">
+                                                            <Setter Property="Fill" Value="{DynamicResource Success}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Ellipse.Style>
+                                        </Ellipse>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Note}" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Status}" Style="{StaticResource Note}" Margin="0,12,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource SectionPanel}">
                     <StackPanel>
                         <TextBlock Text="{s:T 'YOLLAR'}" Style="{StaticResource SectionLabel}"/>

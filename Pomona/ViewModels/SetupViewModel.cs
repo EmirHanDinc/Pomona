@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,8 +11,58 @@ using Pomona.Services;
 
 namespace Pomona.ViewModels
 {
-    public record ComponentRow(string Name, string Detail, bool Ok, bool Required)
+    public class ComponentRow : ViewModelBase
     {
+        private string? activity;
+        private int percent = -1;
+
+        public ComponentRow(string name, string detail, bool ok, bool required)
+        {
+            Name = name;
+            Detail = detail;
+            Ok = ok;
+            Required = required;
+        }
+
+        public string Name { get; }
+        public string Detail { get; }
+        public bool Ok { get; }
+        public bool Required { get; }
+
+        /// <summary>Bu bileşen üzerinde süren işlem; yoksa null.</summary>
+        public string? Activity
+        {
+            get => activity;
+            set
+            {
+                if (Set(ref activity, value))
+                {
+                    OnPropertyChanged(nameof(IsBusy));
+                    OnPropertyChanged(nameof(Text));
+                }
+            }
+        }
+
+        public bool IsBusy => Activity != null;
+        public string Text => Activity ?? Detail;
+
+        /// <summary>İndirme yüzdesi; bilinmiyorsa -1.</summary>
+        public int Percent
+        {
+            get => percent;
+            set
+            {
+                if (Set(ref percent, value))
+                {
+                    OnPropertyChanged(nameof(IsPercentUnknown));
+                    OnPropertyChanged(nameof(PercentValue));
+                }
+            }
+        }
+
+        public bool IsPercentUnknown => Percent < 0;
+        public int PercentValue => Math.Max(0, Percent);
+
         public bool IsMissing => !Ok && Required;
         public bool IsWarning => !Ok && !Required;
         public string State => Ok ? L.T("Hazır") : Required ? L.T("Eksik") : L.T("Uyarı");
@@ -257,9 +308,15 @@ namespace Pomona.ViewModels
 
                 if (package != null)
                 {
+                    // reims-ctl, reims-util ve QEMU tek paketle gelir: ilerleme üçünün de altında görünür.
+                    IReadOnlyList<ComponentRow> rows = SoftwareRows;
+                    Status = "";
+
                     await options.Installer.InstallAsync(
-                        package, new Progress<string>(text => { if (IsRunning) Status = text; }),
-                        cancellation.Token);
+                        package,
+                        new Progress<string>(text => { foreach (ComponentRow row in rows) row.Activity = text; }),
+                        cancellation.Token,
+                        new Progress<int>(value => { foreach (ComponentRow row in rows) row.Percent = value; }));
 
                     results.Add(L.F("Bileşenler kuruldu ({0}).", package.Version));
                 }
@@ -287,14 +344,17 @@ namespace Pomona.ViewModels
 
         private async Task<string> EnableHypervisorAsync()
         {
+            ComponentRow row = Components[HypervisorRow];
+
             try
             {
-                Status = L.T("Windows özelliği açılıyor…");
+                Status = "";
+                row.Activity = L.T("Windows özelliği açılıyor…");
                 int code = await options.EnableHypervisor!();
 
                 // 3010 = başarılı, yeniden başlatma gerekli.
                 if (code is not (0 or 3010))
-                    return L.F("Windows özelliği açılamadı (dism çıkış kodu {0}).", code);
+                    return DismFailure(code);
 
                 restartNeeded = true;
                 return L.T("Windows özelliği açıldı: bilgisayarı yeniden başlatın.");
@@ -304,6 +364,27 @@ namespace Pomona.ViewModels
                 // Kullanıcı yönetici iznini reddetti.
                 return L.F("Windows özelliği açılamadı: {0}", exception.Message);
             }
+            finally
+            {
+                row.Activity = null;
+            }
         }
+
+        /// <summary>dism çıkış kodunu açıklar ve özelliği elle açma yolunu söyler.</summary>
+        public static string DismFailure(int code)
+        {
+            // CBS_E_SOURCE_MISSING / CBS_E_STORE_CORRUPTION ailesi: özellik dosyaları yok veya bozuk.
+            string reason = unchecked((uint)code) is 0x800F081F or 0x800F0831
+                ? L.T(" Özelliğin dosyaları bu Windows kurulumunda bulunamadı; Windows Sandbox'ta eklenemez.")
+                : "";
+
+            return L.F("Windows özelliği açılamadı (kod 0x{0:X8}).", unchecked((uint)code)) + reason +
+                   L.T(" Elle açmak için \"Windows özelliklerini aç veya kapat\" bölümünde \"Windows Hiper Yönetici Platformu\"nu işaretleyip bilgisayarı yeniden başlatın; olmazsa önce Windows Update'i çalıştırın.");
+        }
+
+        // Check() içindeki sıra: üç yazılım bileşeni, ardından Windows özelliği.
+        private const int HypervisorRow = 3;
+
+        private IReadOnlyList<ComponentRow> SoftwareRows => Components.Take(HypervisorRow).ToList();
     }
 }

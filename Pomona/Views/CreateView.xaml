@@ -175,28 +175,11 @@
                 <StackPanel Orientation="Horizontal">
                     <Button Content="{s:T '＋  Makineyi Oluştur'}" Style="{StaticResource PrimaryButton}"
                             Command="{Binding CreateCommand}"/>
-                    <Button Content="{s:T 'İptal'}" Margin="8,0,0,0" Command="{Binding CancelCommand}"
-                            Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
                 </StackPanel>
 
-                <ProgressBar IsIndeterminate="{Binding IsPercentUnknown, Mode=OneWay}" Value="{Binding PercentValue, Mode=OneWay}" Height="6" Margin="0,14,0,0"
-                             BorderThickness="0" Background="{DynamicResource Inset}"
-                             Foreground="{DynamicResource Accent}"
-                             Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
-
-                <Border Background="{DynamicResource Inset}" CornerRadius="8" Padding="12" Margin="0,10,0,0">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Log}" Value="">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <TextBlock Text="{Binding Log}" FontFamily="Consolas" FontSize="11"
-                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-                </Border>
+                <TextBlock Text="{s:T 'Oluşturma sürüyor; Sanal Makineler sayfasında izleyin.'}"
+                           Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,12,0,0"
+                           Visibility="{Binding IsRunning, Converter={StaticResource Visible}}"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

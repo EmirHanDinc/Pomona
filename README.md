@@ -83,7 +83,7 @@ Ayrıca .NET veya Visual C++ paketi kurmanız gerekmez. Grafik katmanı hakkınd
 
 ## 🔄 Güncellemeler
 
-Pomona açılışta GitHub'daki son sürümü sorar ve yenisi varsa kenar çubuğunda gösterir; kendiliğinden bir şey indirmez veya kurmaz. İstemiyorsanız **Ayarlar** ekranından kapatabilirsiniz. Yeni kurulum dosyasını eskisinin üzerine kurmanız yeterlidir.
+Pomona açılışta GitHub'daki son sürümü sorar ve yenisi varsa kenar çubuğunda **Güncelle** düğmesini gösterir. Düğmeye basmadan hiçbir şey indirilmez. Bastığınızda kurulum dosyası indirilir, SHA-256 özeti doğrulanır, sessizce kurulur ve Pomona yeniden açılır; çalışan bir makine veya süren bir işlem varken güncellenmez. Denetimi **Ayarlar** ekranından kapatabilirsiniz. 0.7.1 ve önceki sürümlerden geçerken kurulum dosyasını bir kez elle indirmeniz gerekir.
 
 ## 🩺 Sorun mu var?
 

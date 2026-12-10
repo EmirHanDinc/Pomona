@@ -17,8 +17,17 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
-            <TextBlock Text="{Binding Status}" Style="{StaticResource Label}" TextWrapping="Wrap"
-                       Margin="0,0,0,12"/>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,12">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource Label}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Status}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <DockPanel LastChildFill="False" Visibility="{Binding IsCompatibilityStep, Converter={StaticResource Visible}}">
                 <Button DockPanel.Dock="Right" Content="{s:T 'Kuruluma Devam Et'}" Style="{StaticResource PrimaryButton}"
                         Command="{Binding AcceptCommand}"/>
@@ -72,8 +81,14 @@
                                 </TextBlock>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" Style="{StaticResource FieldValue}"/>
-                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Label}"
+                                    <TextBlock Text="{Binding Text}" Style="{StaticResource Label}"
                                                TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <ProgressBar IsIndeterminate="{Binding IsPercentUnknown, Mode=OneWay}"
+                                                 Value="{Binding PercentValue, Mode=OneWay}" Height="6"
+                                                 Margin="0,9,0,0" BorderThickness="0"
+                                                 Background="{DynamicResource Inset}"
+                                                 Foreground="{DynamicResource Accent}"
+                                                 Visibility="{Binding IsBusy, Converter={StaticResource Visible}}"/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>

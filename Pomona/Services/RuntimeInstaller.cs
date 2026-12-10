@@ -109,8 +109,10 @@ namespace Pomona.Services
             return Path.Combine(root, name);
         }
 
+        /// <param name="percent">İndirme yüzdesi; indirme bitip yüzdesi bilinmeyen adımlar başlayınca -1.</param>
         public async Task InstallAsync(
-            RuntimePackage package, IProgress<string> progress, CancellationToken cancellation)
+            RuntimePackage package, IProgress<string> progress, CancellationToken cancellation,
+            IProgress<int>? percent = null)
         {
             Directory.CreateDirectory(root);
 
@@ -126,8 +128,9 @@ namespace Pomona.Services
 
             try
             {
-                await DownloadAsync(package, archive, progress, cancellation);
+                await DownloadAsync(package, archive, progress, percent, cancellation);
 
+                percent?.Report(-1);
                 progress.Report(L.T("Dosya doğrulanıyor (SHA-256)…"));
 
                 await using (FileStream stream = File.OpenRead(archive))
@@ -175,7 +178,8 @@ namespace Pomona.Services
         }
 
         private async Task DownloadAsync(
-            RuntimePackage package, string file, IProgress<string> progress, CancellationToken cancellation)
+            RuntimePackage package, string file, IProgress<string> progress, IProgress<int>? percentage,
+            CancellationToken cancellation)
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, package.Url);
             request.Headers.TryAddWithoutValidation("User-Agent", "setup-client");
@@ -202,6 +206,7 @@ namespace Pomona.Services
                 if (percent != lastPercent)
                 {
                     lastPercent = percent;
+                    percentage?.Report(percent);
                     progress.Report(L.F("İndiriliyor… %{0} ({1} / {2} MB)", percent, total >> 20, package.Size >> 20));
                 }
             }

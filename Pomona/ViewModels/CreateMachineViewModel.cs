@@ -49,6 +49,8 @@ namespace Pomona.ViewModels
         private bool offline;
         private bool isRunning;
         private string log = "";
+        private string pendingName = "";
+        private bool succeeded;
 
         public CreateMachineViewModel(
             IVmBackend backend,
@@ -92,6 +94,7 @@ namespace Pomona.ViewModels
                 _ => !IsRunning && ValidationMessage == null);
 
             CancelCommand = new RelayCommand(_ => Cancel(), _ => IsRunning);
+            DismissCommand = new RelayCommand(_ => Log = "", _ => !IsRunning);
 
             BrowseCommand = new RelayCommand(
                 _ =>
@@ -115,6 +118,7 @@ namespace Pomona.ViewModels
                 {
                     OnPropertyChanged(nameof(IsPercentUnknown));
                     OnPropertyChanged(nameof(PercentValue));
+                    OnPropertyChanged(nameof(PercentText));
                 }
             }
         }
@@ -125,6 +129,24 @@ namespace Pomona.ViewModels
         public RelayCommand CreateCommand { get; }
         public RelayCommand CancelCommand { get; }
         public RelayCommand BrowseCommand { get; }
+        public RelayCommand DismissCommand { get; }
+
+        /// <summary>Oluşturma başlayınca çağrılır; ilerleme Sanal Makineler sayfasında izlenir.</summary>
+        public Action? Started { get; set; }
+
+        /// <summary>Şu an oluşturulan makinenin klasörü; yarım hâli listede gösterilmez.</summary>
+        public string? PendingFolder { get; private set; }
+
+        public bool HasProgress => Log.Length > 0;
+
+        public string ProgressTitle => IsRunning
+            ? L.F("\"{0}\" oluşturuluyor", pendingName)
+            : succeeded ? L.F("\"{0}\" hazır", pendingName) : L.F("\"{0}\" oluşturulamadı", pendingName);
+
+        /// <summary>Sürerken son satır; bitince sonuç ve kurulum adımları.</summary>
+        public string ProgressText => IsRunning && logTail.Count > 0 ? logTail.Last() : Log;
+
+        public string PercentText => IsRunning && percent is int value ? L.F("%{0}", value) : "";
 
         public int[] CpuChoices { get; }
         public int[] MemoryChoices { get; }
@@ -177,6 +199,9 @@ namespace Pomona.ViewModels
                 if (Set(ref isRunning, value))
                 {
                     OnPropertyChanged(nameof(IsEditable));
+                    OnPropertyChanged(nameof(ProgressTitle));
+                    OnPropertyChanged(nameof(ProgressText));
+                    OnPropertyChanged(nameof(PercentText));
                     System.Windows.Input.CommandManager.InvalidateRequerySuggested();
                 }
             }
@@ -187,7 +212,12 @@ namespace Pomona.ViewModels
         public string Log
         {
             get => log;
-            private set => Set(ref log, value);
+            private set
+            {
+                Set(ref log, value);
+                OnPropertyChanged(nameof(HasProgress));
+                OnPropertyChanged(nameof(ProgressText));
+            }
         }
 
         public string TargetFolder =>
@@ -305,12 +335,16 @@ namespace Pomona.ViewModels
             }
 
             cancellation = new CancellationTokenSource();
+            pendingName = request.Name;
+            succeeded = false;
+            PendingFolder = TargetFolder;
             logTail.Clear();
             Log = L.T("Başlıyor…");
             Percent = null;
             IsRunning = true;
             OnPropertyChanged(nameof(IsPercentUnknown));
             string folder = TargetFolder;
+            Started?.Invoke();
 
             // Progress, bildirimleri arayüz iş parçacığına taşır.
             var progress = new Progress<string>(Append);
@@ -331,6 +365,9 @@ namespace Pomona.ViewModels
                 Created?.Invoke(folder, request.MacOsVersion is string chosen && chosen != "latest"
                     ? MacVersions.FromInstaller("macOS-" + chosen)
                     : null);
+                // Taramada artık görünsün.
+                PendingFolder = null;
+                succeeded = true;
                 await created();
 
                 // reims-ctl'in İngilizce çıktısı yerine kurulum adımları gösterilir.
@@ -351,6 +388,7 @@ namespace Pomona.ViewModels
             {
                 cancellation.Dispose();
                 cancellation = null;
+                PendingFolder = null;
                 IsRunning = false;
                 Percent = null;
                 OnPropertyChanged(nameof(IsPercentUnknown));

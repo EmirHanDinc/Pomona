@@ -142,6 +142,8 @@ namespace Pomona.ViewModels
             Updates = updates ?? new UpdateViewModel();
             this.versions = versions ??= new MacVersions();
 
+            Create.Started = () => CurrentPage = Page.Machines;
+
             Create.Created = (folder, version) =>
             {
                 this.versions.Forget(folder);
@@ -224,6 +226,15 @@ namespace Pomona.ViewModels
         public RelayCommand ForceStopCommand { get; }
         public RelayCommand CancelWaitCommand { get; }
 
+        /// <summary>Windows Hiper Yönetici Platformu kullanılabiliyor mu?</summary>
+        /// <summary>Eksik bileşenler; pencere olmadan (testlerde) yoktur.</summary>
+        public SystemCheckViewModel? SystemCheck { get; set; }
+
+        public Func<bool> HypervisorReady { get; set; } = () => true;
+
+        /// <summary>Kısa açıklama ve ayrıntısıyla hata; verilmezse düz uyarı gösterilir.</summary>
+        public Action<string, string>? ShowFailure { get; set; }
+
         public Page CurrentPage
         {
             get => currentPage;
@@ -235,7 +246,10 @@ namespace Pomona.ViewModels
                 if (value == Page.Create)
                     Create.RefreshHost();
                 else if (value == Page.Settings)
+                {
                     Settings.Refresh();
+                    SystemCheck?.Refresh();
+                }
                 else if (value == Page.Logs)
                     Logs.Refresh();
                 else if (value == Page.System)
@@ -458,6 +472,10 @@ namespace Pomona.ViewModels
 
             foreach (VirtualMachine vm in result.Machines)
             {
+                // Oluşturulmakta olan makine, hazır olmadan başlatılamasın.
+                if (vm.FolderPath.Equals(Create.PendingFolder, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
                 vm.MacVersion = versions.For(vm.FolderPath, vm.Installer);
                 Machines.Add(new VirtualMachineViewModel(vm) { LastBackup = Manage.Backups.For(vm.FolderPath) });
             }
@@ -720,12 +738,36 @@ namespace Pomona.ViewModels
             }
         }
 
+        // QEMU'nun komut dökümü yerine neden ve yapılacak iş gösterilir; döküm ayrıntılarda kalır.
+        private void ReportStartFailure(string name, string error)
+        {
+            string explanation = FailureAdvisor.Explain(error) ?? L.T(
+                "Neden tanınamadı. Ayrıntılar'dan tam çıktıya bakabilir, Günlükler → Hata Raporu Hazırla ile bildirebilirsiniz.");
+            string message = L.F("{0} başlatılamadı.\n\n{1}", name, explanation);
+
+            if (ShowFailure == null)
+            {
+                showWarning(message + "\n\n" + error);
+                return;
+            }
+
+            log.Warn(L.T("Uyarı"), message);
+            ShowFailure(message, error);
+        }
+
         private async Task StartCoreAsync(string path, string name, VmOperation operation)
         {
             VmRuntimeStatus? status = await RequireStateAsync(path, name, VmState.Stopped);
 
             if (status == null)
                 return;
+
+            // Açılamayacağı belliyse QEMU hiç çalıştırılmaz.
+            if (!HypervisorReady())
+            {
+                showWarning(L.F("{0} başlatılamadı.\n\n{1}", name, FailureAdvisor.NoVirtualization));
+                return;
+            }
 
             CommandResult result = await backend.RunAsync(
                 VmAction.Start, status.Name, CancellationToken.None);
@@ -734,7 +776,7 @@ namespace Pomona.ViewModels
 
             if (!result.Success)
             {
-                showWarning(L.F("{0} başlatılamadı.\n\n{1}", name, result.Error));
+                ReportStartFailure(name, result.Error ?? "");
             }
             else if (CurrentState(path)?.State != VmState.Running)
             {

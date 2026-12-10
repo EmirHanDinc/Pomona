@@ -39,6 +39,15 @@ try
     Check("kayıtlı sürücü Vulkan sayılır", HostChecks.VulkanUsable(true, new object?[] { null, new[] { @"C:\x\nv-vk64.json" } }));
     Check("yükleyici yoksa Vulkan yok", !HostChecks.VulkanUsable(false, new object?[] { @"C:\x\igvk64.json" }));
 
+    // --- Onay penceresi: başlık ve gövde ---
+    Check("ilk paragraf başlık olur", Pomona.Views.PromptWindow.Split("Silinsin mi?\r\n\r\nAyrıntı") == ("Silinsin mi?", "Ayrıntı"));
+    Check("uzun tek paragraf gövdede kalır", Pomona.Views.PromptWindow.Split(new string('a', 200)).Heading == "");
+
+    // --- Hata açıklamaları ---
+    Check("whpx hatası disk dolu sanılmaz", FailureAdvisor.Explain("qemu: -accel whpx: WHPX: No accelerator found, hr=00000000\nqemu: -accel whpx: failed to initialize whpx: No space left on device") == FailureAdvisor.NoVirtualization);
+    Check("tanınmayan hata açıklanmaz", FailureAdvisor.Explain("-device 'virtio-sound-pci' -display none: bad option") == null);
+    Check("dism kodu onaltılık yazılır", SetupViewModel.DismFailure(-2146498511).Contains("0x800F0831"));
+
     // --- Makine adları ---
     Check("geçerli ad", VmNames.Problem("macos-1", Array.Empty<string>(), Path.Combine(temp, "yok")) == null);
     Check("boşluklu ad reddedilir", !VmNames.IsValid("mac os"));
@@ -163,6 +172,62 @@ try
     var updates = new UpdateViewModel(() => Task.FromResult(UpdateChecker.Parse(Release("v1.0.0"), installedVersion)));
     await updates.CheckAsync();
     Check("düğme metni", updates.IsAvailable && updates.Text.Contains("1.0.0"));
+
+    // --- Program içinden güncelleme ---
+    byte[] newSetup = new byte[4096];
+    newSetup[0] = 1;
+    string newHash = Convert.ToHexString(SHA256.HashData(newSetup)).ToLowerInvariant();
+    string Asset(string address) =>
+        "{\"tag_name\":\"v1.0.0\",\"html_url\":\"https://github.com/EmirHanDinc/Pomona/releases/tag/v1.0.0\"," +
+        "\"assets\":[{\"name\":\"Pomona-Setup-1.0.0.exe\",\"size\":4096,\"digest\":\"sha256:" + newHash +
+        "\",\"browser_download_url\":\"" + address + "\"}]}";
+    AppUpdate full = UpdateChecker.Parse(Asset(
+        "https://github.com/EmirHanDinc/Pomona/releases/download/v1.0.0/Pomona-Setup-1.0.0.exe"), installedVersion)!;
+    Check("kurulum dosyası bulunur", full.Setup != null && full.Sha256 == newHash && full.Size == 4096);
+    Check("yabancı dosya indirilmez",
+        UpdateChecker.Parse(Asset("https://example.invalid/Pomona-Setup-1.0.0.exe"), installedVersion)!.Setup == null);
+    var server = new HttpClient(new Fixed(newSetup));
+    string fetched = await AppUpdater.DownloadAsync(server, full, Folder("guncelleme"));
+    Check("özeti tutan dosya indirilir", File.ReadAllBytes(fetched).SequenceEqual(newSetup));
+    bool rejected = false;
+    try { await AppUpdater.DownloadAsync(server, full with { Sha256 = new string('0', 64) }, Folder("bozuk")); }
+    catch (InvalidDataException) { rejected = true; }
+    Check("özeti tutmayan dosya silinir", rejected && !Directory.EnumerateFiles(Folder("bozuk")).Any());
+    int installs = 0;
+    var blocked = new UpdateViewModel(() => Task.FromResult<AppUpdate?>(full), null,
+        (_, _) => { installs++; return Task.CompletedTask; }) { Blocked = () => "meşgul" };
+    await blocked.CheckAsync();
+    await blocked.UpdateAsync();
+    Check("makine çalışırken güncellenmez", installs == 0);
+
+    // Kurulum bitmeden program açılmaz; biri yazdığı sırayla bunu gösterir.
+    string order = Path.Combine(Folder("yeniden ac"), "sira.txt");
+    string fakeSetup = Path.Combine(Folder("yeniden ac"), "kur.cmd");
+    string fakeProgram = Path.Combine(Folder("yeniden ac"), "ac.cmd");
+    File.WriteAllText(fakeSetup, "@ping -n 3 127.0.0.1 >nul\r\n@echo kuruldu>>\"" + order + "\"\r\n@exit\r\n");
+    File.WriteAllText(fakeProgram, "@echo acildi>>\"" + order + "\"\r\n@exit\r\n");
+    using (var relaunch = System.Diagnostics.Process.Start(AppUpdater.Command(fakeSetup, fakeProgram))!)
+        relaunch.WaitForExit(20000);
+    for (int i = 0; i < 100 && !(File.Exists(order) && File.ReadAllText(order).Contains("acildi")); i++)
+        await Task.Delay(100);
+    Check("güncellemeden sonra program yeniden açılır",
+        File.ReadAllLines(order).SequenceEqual(new[] { "kuruldu", "acildi" }));
+    int enableCode = 3010;
+    bool hypervisorOn = false;
+    var systemCheck = new SystemCheckViewModel(new SystemCheckOptions(
+        () => new ComponentSet("t", fakeSetup, fakeSetup, Path.Combine(temp, "yok.exe"), "", false),
+        () => hypervisorOn, () => true, () => Task.FromResult(enableCode), () => { }, () => { }, () => { }));
+    Check("eksikler listelenir", systemCheck.HasMissing && systemCheck.MissingText.Contains("QEMU") &&
+        systemCheck.MissingText.Contains("Hypervisor") && !systemCheck.MissingText.Contains("reims-ctl"));
+    await systemCheck.EnableAsync();
+    Check("açılan özellik yeniden başlatma ister",
+        !systemCheck.Items[3].Ok && !systemCheck.Items[3].Action!.CanExecute(null) && systemCheck.Status.Length > 0);
+    hypervisorOn = true;
+    systemCheck.Refresh();
+    Check("giderilen eksik uyarıdan düşer", !systemCheck.MissingText.Contains("Hypervisor"));
+
+    Check("kurulum yalnızca gerekince açılır", !Pomona.App.NeedsSetup(false, true, true) &&
+        Pomona.App.NeedsSetup(false, false, true) && Pomona.App.NeedsSetup(false, true, false));
 
     // --- macOS sürümü ve kurulum rehberi ---
     Check("sürüm dosya adından", MacVersions.FromInstaller(@"C:\x\macOS-Tahoe-26.7.3-25G342-offline-installer.img") == "macOS Tahoe 26.7.3");

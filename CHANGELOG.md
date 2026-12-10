@@ -1,5 +1,18 @@
 # Sürüm notları
 
+## 0.7.2
+
+- Eksik bileşenler ana ekranın durum alanında yazılır; Ayarlar'daki "Sistem durumu" bölümünden Windows özelliği açılabilir, kurulum ekranına veya Windows Update'e gidilebilir.
+- Sanallaştırma kapalı bilgisayarlarda kurulum ekranı artık her açılışta yeniden gelmiyor; yalnızca ilk açılışta veya bileşen eksikken gösteriliyor.
+- Program içinden güncelleme: kenar çubuğundaki "Güncelle" düğmesi yeni sürümü indirir, SHA-256 özetini doğrular, kurar ve Pomona'yı yeniden açar. (0.7.1 ve öncesinden bu sürüme son kez tarayıcıdan geçilir.)
+- Kurulum ekranı: bileşenler indirilirken yüzde ve ilerleme çubuğu her bileşenin kendi altında görünür.
+- Makine başlatılamazsa komut dökümü yerine neden ve yapılacak iş yazılır (döküm "Ayrıntılar" düğmesinde); sanallaştırma kapalıysa başlatma hiç denenmez.
+- Windows özelliği açılamazsa hata kodu açıklanır ve elle açma yolu gösterilir.
+- Onay, uyarı ve bilgi pencereleri artık programın temasında; eski Windows ileti kutusu kullanılmıyor.
+- Makine oluştururken Sanal Makineler sayfasına geçilir; indirme yüzdesi ve kurulum adımları orada görünür.
+
+*English: Pomona now updates itself from the sidebar button; missing components are listed in the status area and in Settings; setup no longer reappears on every start when virtualisation is off; the setup screen shows download progress under each component; confirmation and warning dialogs follow the app theme; creation progress moved to the Virtual Machines page; start and Windows-feature errors are explained in plain language.*
+
 ## 0.7.1
 
 - Bilgisayar denetimi: Vulkan sürücüsü kayıtlı değilken artık "Vulkan sürücüsü kurulu" denmiyor.
