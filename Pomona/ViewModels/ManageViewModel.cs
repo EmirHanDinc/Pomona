@@ -53,6 +53,7 @@ namespace Pomona.ViewModels
         private bool audio;
         private bool network;
         private int displays = 1;
+        private bool lan;
         private string sshPort = "";
 
         private string cloneName = "";
@@ -220,6 +221,7 @@ namespace Pomona.ViewModels
         public string Resolution { get => resolution; set => Set(ref resolution, value); }
         public bool Audio { get => audio; set => Set(ref audio, value); }
         public bool Network { get => network; set => Set(ref network, value); }
+        public bool Lan { get => lan; set => Set(ref lan, value); }
         public IReadOnlyList<int> DisplayChoices { get; } = new[] { 1, 2, 3, 4 };
         public int Displays { get => displays; set => Set(ref displays, value); }
         public string SshPort { get => sshPort; set => Change(ref sshPort, value); }
@@ -400,6 +402,7 @@ namespace Pomona.ViewModels
             Network = model.NetworkEnabled;
             VmSettings loaded = VmSettings.From(model);
             Displays = loaded.Displays;
+            Lan = loaded.Lan;
             SshPort = loaded.SshPort > 0 ? loaded.SshPort.ToString() : "";
             OnPropertyChanged(nameof(InstallerText));
         }
@@ -412,10 +415,13 @@ namespace Pomona.ViewModels
             // VMware SVGA tek ekranlıdır; ekran sayısı o zaman değiştirilmez.
             var wanted = new VmSettings(Cpus, MemoryMiB, Graphics, Resolution, Audio, Network,
                 Graphics == "vmware-svga" ? VmSettings.From(target.Model).Displays : Displays,
-                WantedSshPort!.Value);
+                WantedSshPort!.Value, Lan);
             VmSettings current = VmSettings.From(target.Model);
 
-            if (ManageCommands.Set(target.ReimsName!, current, wanted) == null)
+            string? extraArgs = wanted.Lan == current.Lan ? null : MachineLan.Quote(MachineLan.Arguments(
+                target.Model.ExtraArgs, target.Model.Settings.GetValueOrDefault("network.mac") ?? "", wanted.Lan));
+
+            if (ManageCommands.Set(target.ReimsName!, current, wanted, extraArgs) == null)
             {
                 Status = L.T("Değişiklik yok.");
                 return;
@@ -429,7 +435,7 @@ namespace Pomona.ViewModels
                 return;
 
             await ReimsAsync(target, L.T("Ayarlar kaydediliyor…"), true,
-                name => ManageCommands.Set(name, current, wanted)!,
+                name => ManageCommands.Set(name, current, wanted, extraArgs)!,
                 L.T("Ayarlar kaydedildi; sonraki başlatmada geçerli olur."));
         }
 

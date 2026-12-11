@@ -589,6 +589,60 @@ try
     }
     Check("soketi olmayan makinede QMP yanıt vermez", await QmpClient.ExecuteAsync(Folder("soketsiz"), "stop") == null);
 
+    // --- Makineler arası ağ ---
+    string qemuSystem0 = Path.Combine(Path.GetDirectoryName(qemuImg) ?? "", "qemu-system-x86_64.exe");
+    string lanFolder = Folder("aglar");
+    File.WriteAllText(Path.Combine(lanFolder, "vm.toml"),
+        "name = \"aglar\"\nextra_args = [\n    \"-device\",\n    'usb-mouse',\n]\n\n[network]\nmac = \"52:54:00:aa:bb:cc\"\n");
+    var lanModel = Pomona.Models.VirtualMachine.FromFolder(lanFolder);
+    var withLan = MachineLan.Arguments(lanModel.ExtraArgs, "52:54:00:aa:bb:cc", true);
+    Check("ağ eklenince kullanıcının ek argümanı korunur",
+        lanModel.ExtraArgs.SequenceEqual(new[] { "-device", "usb-mouse" }) &&
+        lanModel.Settings["network.mac"] == "52:54:00:aa:bb:cc" && !MachineLan.Enabled(lanModel) &&
+        withLan.Count == 6 && withLan[5].EndsWith("mac=52:55:00:aa:bb:cc"));
+    Check("ağ kapatılınca yalnızca Pomona'nın argümanları çıkar",
+        MachineLan.Arguments(withLan, "", false).SequenceEqual(lanModel.ExtraArgs));
+    Check("ek argümanlar tırnaklanır",
+        MachineLan.Quote(new[] { "-a", "x y", "o'k" }) == @"-a 'x y' 'o'\''k'" && MachineLan.Quote(Array.Empty<string>()) == "");
+    var lanOff = new VmSettings(1, 1, "g", "r", true, true);
+    Check("ağ değişince extra-args gönderilir",
+        ManageCommands.Set("m", lanOff, lanOff with { Lan = true }, "-x")!.Last() == "--extra-args=-x");
+
+    // İki gerçek QEMU: biri ağdan açılmayı dener, diğeri yayınını alır.
+    using (LanHub hub = LanHub.TryStart(0)!)
+    {
+        if (File.Exists(qemuSystem0))
+        {
+            string capture = Path.Combine(Folder("lan"), "alan.pcap");
+            System.Diagnostics.Process Start(string mac, string more) => System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(qemuSystem0,
+                    "-nodefaults -display none -m 256 -netdev " +
+                    MachineLan.Arguments(Array.Empty<string>(), mac, true, hub.Port)[1] +
+                    " -device virtio-net-pci,netdev=pomonalan,mac=" + mac + " " + more)
+                { CreateNoWindow = true, UseShellExecute = false })!;
+
+            using var receiver = Start("52:55:00:00:00:02",
+                $"-object filter-dump,id=f,netdev=pomonalan,file=\"{capture}\"");
+            for (int i = 0; i < 100 && hub.Count < 1; i++) await Task.Delay(100);
+            using var sender = Start("52:55:00:00:00:01", "-boot n");
+
+            byte[] from = { 0x52, 0x55, 0, 0, 0, 1 };
+            bool arrived = false;
+            for (int i = 0; i < 200 && !arrived; i++)
+            {
+                await Task.Delay(100);
+                if (!File.Exists(capture)) continue;
+                using var captured = new FileStream(capture, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                var bytes = new MemoryStream();
+                captured.CopyTo(bytes);
+                arrived = bytes.ToArray().AsSpan().IndexOf(from) >= 0;
+            }
+            sender.Kill();
+            receiver.Kill();
+            Check("bir makinenin yayını diğerine ulaşır", arrived);
+        }
+    }
+
     // --- Yedek doğrulama ---
     string original = Folder("asil");
     File.WriteAllText(Path.Combine(original, "vm.toml"), "name = \"asil\"\ndisk = \"disk.qcow2\"\n");

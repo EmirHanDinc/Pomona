@@ -214,6 +214,12 @@ namespace Pomona
 
             statusTimer.Tick += async (_, _) => await viewModel.RefreshStatesAsync();
 
+            // Makineler arası ağın sanal anahtarı; yalnızca 127.0.0.1'de dinler.
+            LanHub? hub = LanHub.TryStart(MachineLan.Port);
+            Closed += (_, _) => hub?.Dispose();
+            if (hub == null)
+                log.Warn(L.T("Makineler arası ağ"), L.F("{0} numaralı port kullanımda.", MachineLan.Port));
+
             var backupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
             backupTimer.Tick += async (_, _) => await viewModel.AutoBackupAsync(
                 store.Current.AutoBackupDays, store.Current.AutoBackupFolder, DateTime.Now);

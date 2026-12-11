@@ -64,6 +64,9 @@
                     <CheckBox Content="{s:T 'Ağ'}" IsChecked="{Binding Network}" Margin="0,0,22,0"/>
                     <CheckBox Content="{s:T 'Ses'}" IsChecked="{Binding Audio}"/>
                 </StackPanel>
+                <CheckBox Content="{s:T 'Makineler arası ağ'}" IsChecked="{Binding Lan}" Margin="0,0,0,6"/>
+                <TextBlock Text="{s:T 'Bu bilgisayardaki, bu seçeneği açık makineler birbirini görür; dışarıdan erişilemez. İnternete tamamen kapatmak için yukarıdaki Ağ seçeneğini kapatın. Pomona açık kalmalıdır.'}"
+                           Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,14"/>
                 <Button Content="{s:T 'Ayarları Kaydet'}" HorizontalAlignment="Left"
                         Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}"/>
             </StackPanel>

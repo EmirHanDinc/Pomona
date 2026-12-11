@@ -1,5 +1,11 @@
 # Sürüm notları
 
+## 0.10.0
+
+- Makineler arası ağ: bu bilgisayardaki makineler, dışarıya açılmadan birbirini görebilir. İnternet kapalıyken de çalışır.
+
+*English: a private network between the machines on this computer, with or without internet access.*
+
 ## 0.9.0
 
 - Duraklat / devam et: çalışan makine dondurulup kaldığı yerden sürdürülebilir.

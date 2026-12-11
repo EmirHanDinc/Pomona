@@ -40,6 +40,7 @@
 | ⏸️ **Duraklat ve kısayol** | Çalışan makineyi dondurup sürdürme; makineyi masaüstünden doğrudan başlatma. |
 | 🕒 **Otomatik yedek** | Her gün, haftada veya ayda bir; durmuş makineler yedeklenir. |
 | 🎛️ **Hazır ayarlar** | Hafif, Dengeli, Performans; birden çok ekran (1–4) ve SSH portu. |
+| 🔗 **Makineler arası ağ** | Bu bilgisayardaki makineler, internete açılmadan da birbirini görür. |
 | 🔍 **Mevcut makineleri bulma** | reims-ctl ile daha önce oluşturduğunuz makineleri tarayıp listeler. |
 | 📖 **Kurulum rehberi** | macOS kurulumunu adım adım anlatır; bitince installer'ı çıkarmayı hatırlatır. |
 | 🪟 **Makine denetim çubuğu** | Başlıksız makine penceresi; kapatma, yeniden başlatma ve otomatik gizlenen çubuklu tam ekran. |

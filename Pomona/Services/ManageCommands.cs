@@ -7,11 +7,11 @@ namespace Pomona.Services
 {
     public sealed record VmSettings(
         int Cpus, int MemoryMiB, string Graphics, string Resolution, bool Audio, bool Network,
-        int Displays = 1, int SshPort = 0)
+        int Displays = 1, int SshPort = 0, bool Lan = false)
     {
         public static VmSettings From(VirtualMachine vm) => new(
             vm.CPUs, vm.MemoryMiB, vm.Graphics, vm.Resolution, vm.AudioEnabled, vm.NetworkEnabled,
-            Value(vm, "display.count", 1), Value(vm, "network.ssh_port", 0));
+            Value(vm, "display.count", 1), Value(vm, "network.ssh_port", 0), MachineLan.Enabled(vm));
 
         private static int Value(VirtualMachine vm, string key, int fallback) =>
             int.TryParse(vm.Settings.GetValueOrDefault(key), out int value) ? value : fallback;
@@ -21,7 +21,8 @@ namespace Pomona.Services
     public static class ManageCommands
     {
         /// <summary>Yalnızca değişen ayarlar gönderilir; değişiklik yoksa null.</summary>
-        public static string[]? Set(string name, VmSettings current, VmSettings wanted)
+        public static string[]? Set(
+            string name, VmSettings current, VmSettings wanted, string? extraArgs = null)
         {
             var arguments = new List<string> { "set", name };
 
@@ -48,6 +49,10 @@ namespace Pomona.Services
 
             if (wanted.SshPort != current.SshPort)
                 arguments.AddRange(new[] { "--ssh-port", Number(wanted.SshPort) });
+
+            // "=" biçimi: değer "-" ile başlasa da seçenek sanılmaz.
+            if (extraArgs != null)
+                arguments.Add("--extra-args=" + extraArgs);
 
             return arguments.Count > 2 ? arguments.ToArray() : null;
         }

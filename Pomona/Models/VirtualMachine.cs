@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Text.RegularExpressions;
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -70,12 +71,20 @@ namespace Pomona.Models
             // Basit okuyucu: genel amaçlı bir TOML ayrıştırıcısı değildir.
             string section = "";
 
+            bool inExtraArgs = false;
+
             foreach (string originalLine in ReadSharedLines(configPath))
             {
                 string line = originalLine.Trim();
 
                 if (line.Length == 0 || line.StartsWith('#'))
                     continue;
+
+                if (inExtraArgs || section.Length == 0 && line.StartsWith("extra_args", StringComparison.Ordinal))
+                {
+                    inExtraArgs = !ReadStrings(line, vm.ExtraArgs);
+                    continue;
+                }
 
                 if (line.StartsWith('[') && line.EndsWith(']'))
                 {
@@ -135,6 +144,27 @@ namespace Pomona.Models
             vm.DiskFileBytes = TryGetFileSize(folder, vm.Disk);
 
             return vm;
+        }
+
+        /// <summary>vm.toml'daki ek QEMU argümanları.</summary>
+        public List<string> ExtraArgs { get; } = new();
+
+        /// <returns>Dizi bu satırda kapanıyorsa true.</returns>
+        private static bool ReadStrings(string line, List<string> into)
+        {
+            bool closed = false;
+
+            foreach (Match match in Regex.Matches(line, "\"((?:\\\\.|[^\"\\\\])*)\"|'([^']*)'|(\\])"))
+            {
+                if (match.Groups[3].Success)
+                    closed = true;
+                else
+                    into.Add(match.Groups[2].Success
+                        ? match.Groups[2].Value
+                        : Regex.Replace(match.Groups[1].Value, "\\\\([\"\\\\])", "$1"));
+            }
+
+            return closed;
         }
 
         // Dosyayı, altyapının yazmasını engellemeyecek şekilde salt okunur açar.

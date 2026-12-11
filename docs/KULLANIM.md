@@ -86,3 +86,15 @@ Güvenlik açıklarını herkese açık kayıtta anlatmayın: [SECURITY.md](../S
 ## Otomatik yedek
 
 Ayarlar > **Otomatik Yedek** bölümünden sıklığı ve hedef klasörü seçip kaydedin. Pomona açıkken (bildirim alanında da olabilir) süresi gelen ve **durmuş** makineler yedeklenir. Eski yedekler silinmez; hedefteki boş yeri takip edin. Başarısız olan bir yedek, Pomona yeniden açılana kadar tekrar denenmez.
+
+## Makineler arası ağ
+
+Makinelerin yalnızca birbirini görmesi için, her makinede (makine durmuşken) Ayrıntılar > Yönetim bölümünde:
+
+1. **Makineler arası ağ** seçeneğini açın.
+2. İnternete de kapalı olsun istiyorsanız **Ağ** seçeneğini kapatın.
+3. **Ayarları Kaydet** ve makineleri başlatın.
+
+Bu ağda adres dağıtan bir sunucu yoktur: macOS kendine `169.254.x.x` adresi verir. Dosya paylaşımı için macOS'te Sistem Ayarları > Genel > Paylaşma > **Dosya Paylaşımı**'nı açın; diğer makine Finder'da **Ağ** altında veya `bilgisayar-adı.local` ile bulunur.
+
+Bağlantıyı Pomona taşır: Pomona kapanırsa makineler birbirini görmez, yeniden açınca kendiliğinden bağlanır. Trafik `127.0.0.1` dışına çıkmaz. Başka fiziksel bilgisayarlar bu ağa katılamaz.
