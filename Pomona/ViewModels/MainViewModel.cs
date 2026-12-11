@@ -56,6 +56,7 @@ namespace Pomona.ViewModels
         // Kendiliğinden (veya misafirden) kapanmayı fark etmek için son bilinen durumlar.
         private readonly Dictionary<string, VmState> lastStates = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> restarting = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> paused = new(StringComparer.OrdinalIgnoreCase);
 
         private Page currentPage = Page.Overview;
         private VirtualMachineViewModel? selectedMachine;
@@ -174,6 +175,9 @@ namespace Pomona.ViewModels
             RestartCommand = MachineCommand(RestartAsync, m => m.CanStop);
             ForceStopCommand = MachineCommand(ForceStopAsync, m => m.CanForceStop);
 
+            PauseCommand = MachineCommand(PauseAsync, m => m.CanPause);
+            ResumeCommand = MachineCommand(ResumeAsync, m => m.CanResume);
+
             CancelWaitCommand = new RelayCommand(p =>
             {
                 if (p is VirtualMachineViewModel machine &&
@@ -235,6 +239,11 @@ namespace Pomona.ViewModels
         public RelayCommand RestartCommand { get; }
         public RelayCommand ForceStopCommand { get; }
         public RelayCommand CancelWaitCommand { get; }
+        public RelayCommand PauseCommand { get; }
+        public RelayCommand ResumeCommand { get; }
+
+        /// <summary>Makine klasörü ve QMP komutu; yanıt alınamazsa null.</summary>
+        public Func<string, string, int?, Task<string?>> Qmp { get; set; } = QmpClient.ExecuteAsync;
 
         /// <summary>Eksik bileşenler; pencere olmadan (testlerde) yoktur.</summary>
         public SystemCheckViewModel? SystemCheck { get; set; }
@@ -415,6 +424,7 @@ namespace Pomona.ViewModels
             }
 
             ApplyStates();
+            await ReadPausedAsync();
             TrackPerformance();
 
             // Sorgu başarısızsa son doğrulanan durum korunur; koruma yanlışlıkla kalkmaz.
@@ -539,6 +549,7 @@ namespace Pomona.ViewModels
                     lastStatus!.ByDirectory.TryGetValue(machine.FolderPath, out status);
 
                 machine.Apply(status);
+                machine.IsPaused = machine.State == VmState.Running && paused.Contains(machine.FolderPath);
                 machine.SetOperation(operations.GetValueOrDefault(machine.FolderPath));
 
                 if (machine.State is VmState.Running or VmState.Stopped)
@@ -571,6 +582,134 @@ namespace Pomona.ViewModels
                 InfrastructureStatus = ok
                     ? L.T("reims-ctl bağlantısı çalışıyor")
                     : lastStatus.Error!;
+            }
+        }
+
+        // OTOMATİK YEDEK
+
+        private readonly HashSet<string> backupFailed = new(StringComparer.OrdinalIgnoreCase);
+        private bool backingUp;
+
+        /// <summary>
+        /// Süresi gelen DURMUŞ makineleri sırayla yedekler. Başarısız olan veya iptal edilen
+        /// makine bu oturumda yeniden denenmez; eski yedekler silinmez.
+        /// </summary>
+        public async Task AutoBackupAsync(int days, string folder, DateTime now)
+        {
+            if (days <= 0 || folder.Length == 0 || backingUp || Create.IsRunning || Manage.IsRunning)
+                return;
+
+            // Takılı olmayan bir sürücü için her seferinde uyarı penceresi açılmaz.
+            if (!System.IO.Directory.Exists(folder))
+            {
+                log.Warn(L.T("Otomatik yedek"), L.T("Yedek klasörü bulunamadı: ") + folder);
+                return;
+            }
+
+            backingUp = true;
+
+            try
+            {
+                foreach (VirtualMachineViewModel machine in Machines.ToList())
+                {
+                    if (machine.State != VmState.Stopped || machine.IsBusy || machine.ReimsName == null ||
+                        backupFailed.Contains(machine.FolderPath) ||
+                        Manage.Backups.For(machine.FolderPath) is DateTime last && now - last < TimeSpan.FromDays(days))
+                    {
+                        continue;
+                    }
+
+                    // Yedek bitince liste yenilenir; makine yolu üzerinden yeniden bulunur.
+                    VirtualMachineViewModel? current = Machines.FirstOrDefault(m => m.FolderPath == machine.FolderPath);
+
+                    if (current != null && !await Manage.AutoBackupAsync(current, folder))
+                        backupFailed.Add(current.FolderPath);
+                }
+            }
+            finally
+            {
+                backingUp = false;
+            }
+        }
+
+        // DURAKLATMA
+
+        // reims-ctl listesi duraklatılmış makineyi de "running" bildirir; QEMU'ya ayrıca sorulur.
+        private async Task ReadPausedAsync()
+        {
+            foreach (VirtualMachineViewModel machine in Machines.Where(m => m.State == VmState.Running).ToList())
+            {
+                // Yanıt alınamazsa bilinen son durum korunur.
+                if (await Qmp(machine.FolderPath, "query-status", machine.Pid) is not string status)
+                    continue;
+
+                if (status.Contains("\"paused\""))
+                    paused.Add(machine.FolderPath);
+                else
+                    paused.Remove(machine.FolderPath);
+            }
+
+            paused.RemoveWhere(path => Machines.Any(m =>
+                m.State == VmState.Stopped && m.FolderPath.Equals(path, StringComparison.OrdinalIgnoreCase)));
+
+            foreach (VirtualMachineViewModel machine in Machines)
+                machine.IsPaused = machine.State == VmState.Running && paused.Contains(machine.FolderPath);
+
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+        }
+
+        private async Task PauseAsync(VirtualMachineViewModel machine)
+        {
+            var operation = new VmOperation(L.T("Duraklatılıyor…"));
+            Begin(machine.FolderPath, operation);
+
+            try
+            {
+                if (await RequireStateAsync(machine.FolderPath, machine.Name, VmState.Running) == null)
+                    return;
+
+                if (await Qmp(machine.FolderPath, "stop", machine.Pid) == null)
+                {
+                    showWarning(L.F("{0} duraklatılamadı: makinenin denetim soketine ulaşılamıyor.", machine.Name));
+                    return;
+                }
+
+                paused.Add(machine.FolderPath);
+                log.Info(machine.Name, L.T("Duraklatıldı"));
+            }
+            finally
+            {
+                End(machine.FolderPath, operation);
+            }
+        }
+
+        private async Task ResumeAsync(VirtualMachineViewModel machine)
+        {
+            var operation = new VmOperation(L.T("Devam ettiriliyor…"));
+            Begin(machine.FolderPath, operation);
+
+            try
+            {
+                VmRuntimeStatus? status = await RequireStateAsync(machine.FolderPath, machine.Name, VmState.Running);
+
+                if (status == null)
+                    return;
+
+                CommandResult result = await backend.ManageAsync(
+                    new[] { "resume", status.Name }, new Progress<string>(_ => { }), CancellationToken.None);
+
+                if (!result.Success)
+                {
+                    showWarning(L.F("{0} devam ettirilemedi.\n\n{1}", machine.Name, result.Error));
+                    return;
+                }
+
+                paused.Remove(machine.FolderPath);
+                log.Info(machine.Name, L.T("Devam ettirildi"));
+            }
+            finally
+            {
+                End(machine.FolderPath, operation);
             }
         }
 

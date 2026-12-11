@@ -47,6 +47,8 @@ namespace Pomona.ViewModels
         private bool protectRunning;
         private bool emulatorControls;
         private bool closeToTray;
+        private int autoBackupDays;
+        private string autoBackupFolder = "";
         private string language = "";
         private string? selectedLocation;
         private string status = "";
@@ -136,6 +138,15 @@ namespace Pomona.ViewModels
         public bool ProtectRunning { get => protectRunning; set => Set(ref protectRunning, value); }
         public bool EmulatorControls { get => emulatorControls; set => Set(ref emulatorControls, value); }
         public bool CloseToTray { get => closeToTray; set => Set(ref closeToTray, value); }
+        public int AutoBackupDays { get => autoBackupDays; set => Set(ref autoBackupDays, value); }
+        public string AutoBackupFolder { get => autoBackupFolder; set => Set(ref autoBackupFolder, value); }
+        public RelayCommand BrowseBackupFolderCommand => new(_ =>
+            AutoBackupFolder = options.PickFolder(L.T("Yedeğin kaydedileceği klasörü seç")) ?? AutoBackupFolder);
+        public IReadOnlyList<RescanChoice> BackupChoices { get; } = new[]
+        {
+            new RescanChoice(0, L.T("Kapalı")), new RescanChoice(1, L.T("Her gün")),
+            new RescanChoice(7, L.T("Haftada bir")), new RescanChoice(30, L.T("Ayda bir"))
+        };
         public ComponentUpdateViewModel? Components => options.Components;
         public string Language { get => language; set => Set(ref language, value); }
 
@@ -174,6 +185,8 @@ namespace Pomona.ViewModels
             ProtectRunning = saved.ProtectRunning;
             EmulatorControls = saved.EmulatorControls;
             CloseToTray = saved.CloseToTray;
+            AutoBackupDays = saved.AutoBackupDays;
+            AutoBackupFolder = saved.AutoBackupFolder;
             Language = saved.Language;
             Status = "";
 
@@ -240,6 +253,8 @@ namespace Pomona.ViewModels
                 ProtectRunning = ProtectRunning,
                 EmulatorControls = EmulatorControls,
                 CloseToTray = CloseToTray,
+                AutoBackupDays = AutoBackupDays,
+                AutoBackupFolder = AutoBackupFolder.Trim(),
                 Language = Language
             };
 

@@ -25,6 +25,8 @@ namespace Pomona.ViewModels
         private readonly IReadOnlyList<string> installerDirectories;
         private readonly Func<string, HostInfo> readHost;
         private readonly Func<string?> pickInstaller;
+        private readonly int hostThreads;
+        private readonly double hostMemory;
         private readonly Action<string> showWarning;
         private readonly Func<string, bool> confirm;
         private readonly Func<IEnumerable<string>> existingNames;
@@ -79,6 +81,8 @@ namespace Pomona.ViewModels
 
             CpuChoices = Enumerable.Range(1, host.LogicalCpus).ToArray();
             cpus = HostAdvisor.SuggestCpus(host.LogicalCpus);
+            hostThreads = host.LogicalCpus;
+            hostMemory = host.TotalMemoryGiB;
 
             int[] memory = { 4, 6, 8, 12, 16, 24, 32, 48, 64 };
             MemoryChoices = memory
@@ -147,6 +151,30 @@ namespace Pomona.ViewModels
         public string ProgressText => IsRunning && logTail.Count > 0 ? logTail.Last() : Log;
 
         public string PercentText => IsRunning && percent is int value ? L.F("%{0}", value) : "";
+
+        /// <summary>"light", "balanced" veya "fast": işlemci ve belleği birlikte ayarlar.</summary>
+        public RelayCommand ProfileCommand => new(p => ApplyProfile(p as string ?? ""), _ => !IsRunning);
+
+        private void ApplyProfile(string profile)
+        {
+            if (IsRunning)
+                return;
+
+            int threads = CpuChoices.Length;
+            int balancedCpus = HostAdvisor.SuggestCpus(hostThreads);
+            int balancedMemory = HostAdvisor.SuggestMemory(hostMemory);
+
+            (int wantedCpus, int wantedMemory) = profile switch
+            {
+                "light" => (Math.Min(4, balancedCpus), 4),
+                "fast" => (Math.Max(balancedCpus, Math.Min(12, threads - 2)),
+                    Math.Max(balancedMemory, Math.Min(32, (int)(hostMemory / 2)))),
+                _ => (balancedCpus, balancedMemory)
+            };
+
+            Cpus = Math.Clamp(wantedCpus, 1, threads);
+            MemoryGiB = NearestMemory(wantedMemory);
+        }
 
         public int[] CpuChoices { get; }
         public int[] MemoryChoices { get; }

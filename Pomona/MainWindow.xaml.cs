@@ -86,7 +86,10 @@ namespace Pomona
                     () => OpenPage(new Uri("ms-settings:display-advanced")),
                     new PerformanceStore(AppPaths.PerformanceFile),
                     pid => PerfSample.Read(pid, vmDirectory),
-                    new BackupHistory(AppPaths.BackupsFile)),
+                    new BackupHistory(AppPaths.BackupsFile),
+                    (name, folder) => DesktopShortcut.Create(
+                        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                        name, folder, Environment.ProcessPath!)),
                 new SettingsOptions(
                     store, new RegistryStartup(), PickFolder, PickProgram,
                     components.ReimsCtl, components.QemuSystem,
@@ -211,9 +214,21 @@ namespace Pomona
 
             statusTimer.Tick += async (_, _) => await viewModel.RefreshStatesAsync();
 
+            var backupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
+            backupTimer.Tick += async (_, _) => await viewModel.AutoBackupAsync(
+                store.Current.AutoBackupDays, store.Current.AutoBackupFolder, DateTime.Now);
+            backupTimer.Start();
+            Closed += (_, _) => backupTimer.Stop();
+
             Loaded += async (_, _) =>
             {
-                await viewModel.InitializeAsync(settings.ScanOnStartup);
+                await viewModel.InitializeAsync(settings.ScanOnStartup || PendingStart != null);
+
+                if (PendingStart is string requested)
+                {
+                    PendingStart = null;
+                    await StartRequestedAsync(requested);
+                }
                 statusTimer.Start();
                 ScheduleRescan(settings.RescanMinutes);
 
@@ -260,7 +275,7 @@ namespace Pomona
             };
 
             var tray = new TrayIcon(
-                () => viewModel.Machines, viewModel.StartCommand, viewModel.ShutdownCommand, ShowAgain,
+                () => viewModel.Machines, viewModel.StartCommand, viewModel.ShutdownCommand, viewModel.ResumeCommand, ShowAgain,
                 () =>
                 {
                     exiting = true;
@@ -289,6 +304,23 @@ namespace Pomona
                 if (Application.Current != null)
                     Application.Current.SessionEnding -= sessionEnding;
             };
+        }
+
+        /// <summary>Kısayoldan açılışta, ilk tarama bitince başlatılacak makine klasörü.</summary>
+        public string? PendingStart { get; set; }
+
+        public async Task StartRequestedAsync(string folder)
+        {
+            if (viewModel.Machines.Count == 0)
+                await viewModel.ScanAsync();
+
+            VirtualMachineViewModel? machine = viewModel.Machines.FirstOrDefault(m =>
+                m.FolderPath.TrimEnd('\\').Equals(folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+
+            if (machine == null)
+                ShowWarning(L.F("Kısayoldaki makine bulunamadı:\n{0}", folder));
+            else if (machine.CanStart)
+                viewModel.StartCommand.Execute(machine);
         }
 
         private async Task AttachBarAsync(string folder, int pid)

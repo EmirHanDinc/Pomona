@@ -23,6 +23,9 @@ namespace Pomona.Services
         public bool EmulatorControls { get; init; } = true;
         /// <summary>Pencere kapatılınca program bildirim alanında kalır.</summary>
         public bool CloseToTray { get; init; }
+        /// <summary>Kaç günde bir otomatik yedek alınacağı; 0 kapalı.</summary>
+        public int AutoBackupDays { get; init; }
+        public string AutoBackupFolder { get; init; } = "";
         /// <summary>"tr", "en" veya boş (Windows dili).</summary>
         public string Language { get; init; } = "";
     }

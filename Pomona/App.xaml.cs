@@ -25,7 +25,8 @@ namespace Pomona
 
             // Kurulum ekranı "--setup" ile yeniden açılırken eski kopyanın kapanması beklenir.
             instance = SingleInstance.TryAcquire(
-                "Pomona.Instance", TimeSpan.FromSeconds(e.Args.Contains("--setup") ? 15 : 0));
+                "Pomona.Instance", TimeSpan.FromSeconds(e.Args.Contains("--setup") ? 15 : 0),
+                DesktopShortcut.Requested(e.Args));
 
             if (instance == null)
             {
@@ -35,8 +36,15 @@ namespace Pomona
 
             instance.OnShowRequested(() => Dispatcher.BeginInvoke(() =>
             {
+                string? request = instance!.TakeRequest();
+
                 if (MainWindow is MainWindow main)
+                {
                     main.ShowAgain();
+
+                    if (request != null)
+                        _ = main.StartRequestedAsync(request);
+                }
                 else
                     MainWindow?.Activate();
             }));
@@ -94,7 +102,8 @@ namespace Pomona
             if (!NeedsSetup(e.Args.Contains("--setup"), settings.Current.CompatibilityAccepted,
                     locator.Find(settings.Current).IsComplete))
             {
-                OpenMainWindow(locator, settings, log);
+                MainWindow opened = OpenMainWindow(locator, settings, log);
+                opened.PendingStart = DesktopShortcut.Requested(e.Args);
                 return;
             }
 

@@ -20,7 +20,7 @@ namespace Pomona.Services
 
         public TrayIcon(
             Func<IEnumerable<VirtualMachineViewModel>> machines,
-            ICommand start, ICommand shutdown, Action show, Action exit)
+            ICommand start, ICommand shutdown, ICommand resume, Action show, Action exit)
         {
             icon.Text = "Pomona";
             icon.Icon = Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
@@ -37,6 +37,8 @@ namespace Pomona.Services
                 {
                     if (machine.CanStart)
                         Add(L.F("Başlat: {0}", machine.Name), () => start.Execute(machine));
+                    else if (machine.CanResume)
+                        Add(L.F("Devam ettir: {0}", machine.Name), () => resume.Execute(machine));
                     else if (machine.CanStop)
                         Add(L.F("Kapat: {0}", machine.Name), () => shutdown.Execute(machine));
                 }

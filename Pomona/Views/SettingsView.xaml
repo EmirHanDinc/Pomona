@@ -122,6 +122,22 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource SectionPanel}">
+                    <StackPanel>
+                        <TextBlock Text="{s:T 'OTOMATİK YEDEK'}" Style="{StaticResource SectionLabel}"/>
+                        <TextBlock Text="{s:T 'Pomona açıkken, süresi gelen makineler durmuş olduğunda yedeklenir. Eski yedekler silinmez; hedef sürücüdeki boş yeri takip edin.'}"
+                                   Style="{StaticResource Note}" Margin="0,5,0,10"/>
+                        <ComboBox Width="200" HorizontalAlignment="Left" ItemsSource="{Binding BackupChoices}"
+                                  DisplayMemberPath="Title" SelectedValuePath="Minutes"
+                                  SelectedValue="{Binding AutoBackupDays}"/>
+                        <DockPanel Margin="0,10,0,0">
+                            <Button DockPanel.Dock="Right" Content="{s:T 'Gözat…'}" Margin="8,0,0,0"
+                                    Command="{Binding BrowseBackupFolderCommand}"/>
+                            <TextBox Text="{Binding AutoBackupFolder, UpdateSourceTrigger=PropertyChanged}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource SectionPanel}"
                         DataContext="{Binding DataContext.Downloads, RelativeSource={RelativeSource AncestorType=Window}}">
                     <StackPanel>

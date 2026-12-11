@@ -71,7 +71,33 @@ namespace Pomona.ViewModels
         public bool CanCancelWait => operation?.IsWaitingForShutdown == true;
 
         public bool CanStart => !IsBusy && ReimsName != null && State == VmState.Stopped;
-        public bool CanStop => !IsBusy && ReimsName != null && State == VmState.Running;
+        // Duraklatılmış misafir kapanma isteğini işleyemez.
+        public bool CanStop => !IsBusy && ReimsName != null && State == VmState.Running && !IsPaused;
+        public bool CanPause => CanStop;
+        public bool CanResume => !IsBusy && ReimsName != null && State == VmState.Running && IsPaused;
+
+        public bool IsPaused
+        {
+            get => paused;
+            set
+            {
+                if (!Set(ref paused, value))
+                    return;
+
+                OnPropertyChanged(nameof(StateText));
+                OnPropertyChanged(nameof(StateDetail));
+                NotifyActions();
+            }
+        }
+
+        private bool paused;
+
+        private void NotifyActions()
+        {
+            OnPropertyChanged(nameof(CanStop));
+            OnPropertyChanged(nameof(CanPause));
+            OnPropertyChanged(nameof(CanResume));
+        }
 
         // Kapanma beklenirken de güç kesilebilir.
         public bool CanForceStop =>
@@ -84,6 +110,7 @@ namespace Pomona.ViewModels
             OnPropertyChanged(nameof(OperationText));
             OnPropertyChanged(nameof(IsBusy));
             OnPropertyChanged(nameof(CanCancelWait));
+            NotifyActions();
         }
 
         public VmState State
@@ -95,12 +122,14 @@ namespace Pomona.ViewModels
                 {
                     OnPropertyChanged(nameof(StateText));
                     OnPropertyChanged(nameof(StateDetail));
+                    NotifyActions();
                 }
             }
         }
 
         public string StateText => State switch
         {
+            VmState.Running when IsPaused => L.T("DURAKLATILDI"),
             VmState.Running => L.T("ÇALIŞIYOR"),
             VmState.Stopped => L.T("DURDU"),
             VmState.Error => L.T("HATA"),
@@ -109,6 +138,7 @@ namespace Pomona.ViewModels
 
         public string StateDetail => State switch
         {
+            VmState.Running when IsPaused => L.T("Duraklatıldı"),
             VmState.Running => pid is int id ? L.F("Çalışıyor (PID {0})", id) : L.T("Çalışıyor"),
             VmState.Stopped => L.T("Durdu"),
             VmState.Error => LoadError ?? L.T("Hata"),

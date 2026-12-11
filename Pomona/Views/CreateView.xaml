@@ -122,6 +122,13 @@
                         <StackPanel>
                             <TextBlock Text="{s:T 'GENEL VE DONANIM'}" Style="{StaticResource SectionLabel}"
                                        Margin="0,0,0,14"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                                <TextBlock Text="{s:T 'Hazır ayar:'}" Style="{StaticResource FieldLabel}"
+                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <Button Content="{s:T 'Hafif'}" Command="{Binding ProfileCommand}" CommandParameter="light" Margin="0,0,8,0"/>
+                                <Button Content="{s:T 'Dengeli'}" Command="{Binding ProfileCommand}" CommandParameter="balanced" Margin="0,0,8,0"/>
+                                <Button Content="{s:T 'Performans'}" Command="{Binding ProfileCommand}" CommandParameter="fast"/>
+                            </StackPanel>
                             <UniformGrid Columns="2">
                                 <StackPanel Style="{StaticResource Field}">
                                     <TextBlock Text="{s:T 'Makine adı'}" Style="{StaticResource FieldLabel}"/>

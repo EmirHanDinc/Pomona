@@ -74,3 +74,15 @@ Güvenlik açıklarını herkese açık kayıtta anlatmayın: [SECURITY.md](../S
 
 - **Ayarlar → İndirilen macOS imajları** listesinden artık gerekmeyen kurulum dosyalarını silebilirsiniz. Bir makineye takılı imaj silinmez.
 - Saat yanındaki Pomona simgesine sağ tıklayarak makine başlatıp kapatabilirsiniz. Pencereyi kapatınca programın orada kalmasını isterseniz Ayarlar'dan açın.
+
+## Duraklatma, kısayol ve hazır ayarlar
+
+- **Duraklat** makineyi olduğu yerde dondurur; bellek ayrılmış kalır, **Devam Et** ile sürer. Duraklatılan makine kapatma isteğini işleyemez; önce devam ettirin.
+- Ayrıntılar > Yönetim > **Masaüstüne Kısayol Oluştur**: kısayol Pomona'yı açar ve makineyi başlatır.
+- Yeni Makine sayfasındaki **Hafif / Dengeli / Performans** yalnızca işlemci ve belleği ayarlar.
+- **Ekran sayısı** (1–4) yalnızca reims-vgpu grafiğinde geçerlidir.
+- **SSH portu** yazarsanız `127.0.0.1` üzerindeki o port macOS'e yönlendirilir. macOS'te Sistem Ayarları > Genel > Paylaşma > **Uzaktan Oturum Açma** açık olmalıdır.
+
+## Otomatik yedek
+
+Ayarlar > **Otomatik Yedek** bölümünden sıklığı ve hedef klasörü seçip kaydedin. Pomona açıkken (bildirim alanında da olabilir) süresi gelen ve **durmuş** makineler yedeklenir. Eski yedekler silinmez; hedefteki boş yeri takip edin. Başarısız olan bir yedek, Pomona yeniden açılana kadar tekrar denenmez.

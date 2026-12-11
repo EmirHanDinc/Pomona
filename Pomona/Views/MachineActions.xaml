@@ -79,6 +79,46 @@
                     <TextBlock Text="{s:T 'Durdur'}"/>
                 </StackPanel>
             </Button>
+            <Button CommandParameter="{Binding}" ToolTip="{s:T 'Duraklat: makine dondurulur, bellek ayrılmış kalır'}"
+                    Command="{Binding DataContext.PauseCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Margin" Value="0,0,8,0"/>
+                        <Setter Property="Padding" Value="11,7"/>
+                        <Setter Property="MinWidth" Value="38"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding CanPause}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE769;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="{s:T 'Duraklat'}" Style="{StaticResource ActionLabel}"/>
+                </StackPanel>
+            </Button>
+            <Button CommandParameter="{Binding}" ToolTip="{s:T 'Duraklatılan makineyi devam ettirir'}"
+                    Command="{Binding DataContext.ResumeCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
+                        <Setter Property="Margin" Value="0,0,8,0"/>
+                        <Setter Property="Padding" Value="11,7"/>
+                        <Setter Property="MinWidth" Value="38"/>
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPaused}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE768;" Style="{StaticResource Icon}"/>
+                    <TextBlock Text="{s:T 'Devam Et'}" Style="{StaticResource ActionLabel}"/>
+                </StackPanel>
+            </Button>
             <Button CommandParameter="{Binding}" ToolTip="{s:T 'Yeniden başlat'}"
                     Command="{Binding DataContext.RestartCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                 <StackPanel Orientation="Horizontal">

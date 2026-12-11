@@ -489,6 +489,106 @@ try
     Check("sürüm klasöründeki QEMU bulunur", found.IsComplete && found.Managed &&
         found.QemuSystem.StartsWith(versionedBin, StringComparison.OrdinalIgnoreCase));
 
+    // --- Ekran sayısı ve SSH portu ---
+    var plain = new VmSettings(4, 8192, "reims-vgpu", "1920x1080", true, true);
+    Check("ekran ve SSH yalnızca değişince gönderilir",
+        ManageCommands.Set("m", plain, plain) == null &&
+        ManageCommands.Set("m", plain, plain with { Displays = 2, SshPort = 2222 })!
+            .SequenceEqual(new[] { "set", "m", "--displays", "2", "--ssh-port", "2222" }));
+
+    // --- Duraklat, devam et, otomatik yedek (sahte reims-ctl ve sahte QMP) ---
+    string pausable = Folder("duraklar");
+    File.WriteAllText(Path.Combine(pausable, "vm.toml"), "name = \"ayarlanacak\"\ndisk = \"disk.qcow2\"\n");
+    File.WriteAllBytes(Path.Combine(pausable, "disk.qcow2"), new byte[] { 1, 2, 3 });
+    var pauseBackend = new FakeBackend(pausable) { State = Pomona.Models.VmState.Running };
+    bool frozen = false;
+    var pauser = new MainViewModel(
+        new ScanLocationStore(Path.Combine(temp, "duraklat.txt"), new[] { pausable }), new VmScanner(),
+        pauseBackend, () => null, _ => { }, _ => true,
+        new CreateOptions(temp, Array.Empty<string>(), _ => host12, () => null))
+    {
+        Qmp = (_, command, _) =>
+        {
+            if (command == "stop") frozen = true;
+            return Task.FromResult<string?>(command == "query-status"
+                ? "{\"status\": \"" + (frozen ? "paused" : "running") + "\"}" : "{}");
+        }
+    };
+    await pauser.ScanAsync();
+    var paused = pauser.Machines[0];
+    pauser.PauseCommand.Execute(paused);
+    for (int i = 0; i < 100 && (!paused.IsPaused || paused.IsBusy); i++) await Task.Delay(20);
+    Check("duraklatılan makine kapatılamaz, devam ettirilebilir",
+        paused.IsPaused && !paused.CanStop && paused.CanResume && paused.CanForceStop);
+    pauser.ResumeCommand.Execute(paused);
+    frozen = false;
+    for (int i = 0; i < 100 && (paused.IsPaused || paused.IsBusy); i++) await Task.Delay(20);
+    await pauser.RefreshStatesAsync();
+    Check("devam reims-ctl resume ile yapılır",
+        pauseBackend.Commands.Contains("resume ayarlanacak") && !paused.IsPaused && paused.CanStop);
+
+    string backups = Folder("otomatik yedekler");
+    await pauser.AutoBackupAsync(7, backups, DateTime.Now);
+    Check("çalışan makine otomatik yedeklenmez", Directory.GetDirectories(backups).Length == 0);
+    pauseBackend.State = Pomona.Models.VmState.Stopped;
+    await pauser.RefreshStatesAsync();
+    await pauser.AutoBackupAsync(0, backups, DateTime.Now);
+    Check("kapalıyken yedek alınmaz", Directory.GetDirectories(backups).Length == 0);
+    await pauser.AutoBackupAsync(7, backups, DateTime.Now);
+    Check("durmuş makine yedeklenir", Directory.GetDirectories(backups).Length == 1);
+    await pauser.AutoBackupAsync(7, backups, DateTime.Now.AddDays(1));
+    Check("süresi gelmeden yeniden yedeklenmez", Directory.GetDirectories(backups).Length == 1);
+
+    // --- Kısayol ---
+    string link = DesktopShortcut.Create(Folder("masaustu"), "mac:1", Folder("kisayol makinesi"),
+        Environment.ProcessPath!);
+    Check("kısayol oluşur", File.Exists(link) && link.EndsWith("mac_1 (Pomona).lnk"));
+    Check("kısayol isteği okunur", DesktopShortcut.Requested(new[] { "--start", @"C:\x y" }) == @"C:\x y" &&
+        DesktopShortcut.Requested(new[] { "--start" }) == null && DesktopShortcut.Requested(new[] { "--setup" }) == null);
+
+    string requestName = "Pomona.Test." + Guid.NewGuid().ToString("N");
+    using (SingleInstance owner2 = SingleInstance.TryAcquire(requestName, TimeSpan.Zero)!)
+    {
+        var sender = new Thread(() => SingleInstance.TryAcquire(requestName, TimeSpan.Zero, @"C:\makine"));
+        sender.Start();
+        sender.Join();
+        Check("ikinci kopyanın isteği bir kez okunur",
+            owner2.TakeRequest() == @"C:\makine" && owner2.TakeRequest() == null);
+    }
+
+    // --- QMP: diski olmayan, başlamadan bekleyen gerçek bir QEMU ---
+    string qemuSystem = Path.Combine(Path.GetDirectoryName(qemuImg) ?? "", "qemu-system-x86_64.exe");
+    if (File.Exists(qemuSystem))
+    {
+        string qmpFolder = Folder("q");
+        using var qemu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(qemuSystem,
+            $"-nodefaults -display none -machine q35 -S -qmp \"unix:{Path.Combine(qmpFolder, "qmp.sock")},server=on,wait=off\"")
+            { CreateNoWindow = true, UseShellExecute = false })!;
+        try
+        {
+            string? state = null;
+            for (int i = 0; i < 100 && state == null; i++)
+            {
+                await Task.Delay(100);
+                state = await QmpClient.ExecuteAsync(qmpFolder, "query-status");
+            }
+            string? continued = await QmpClient.ExecuteAsync(qmpFolder, "cont");
+            string? afterCont = await QmpClient.ExecuteAsync(qmpFolder, "query-status");
+            string? stopped = await QmpClient.ExecuteAsync(qmpFolder, "stop");
+            string? after = await QmpClient.ExecuteAsync(qmpFolder, "query-status");
+            // Soket makine klasöründe değilse QEMU'nun komut satırından bulunur.
+            Check("soket yolu süreçten okunur",
+                (await QmpClient.ExecuteAsync(Folder("baska"), "query-status", qemu.Id))?.Contains("paused") == true);
+            Check("QMP ile duraklatılır", state != null && continued != null && stopped != null &&
+                afterCont!.Contains("\"running\"") && after!.Contains("\"paused\""));
+        }
+        finally
+        {
+            qemu.Kill();
+        }
+    }
+    Check("soketi olmayan makinede QMP yanıt vermez", await QmpClient.ExecuteAsync(Folder("soketsiz"), "stop") == null);
+
     // --- Yedek doğrulama ---
     string original = Folder("asil");
     File.WriteAllText(Path.Combine(original, "vm.toml"), "name = \"asil\"\ndisk = \"disk.qcow2\"\n");

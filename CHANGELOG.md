@@ -1,5 +1,15 @@
 # Sürüm notları
 
+## 0.9.0
+
+- Duraklat / devam et: çalışan makine dondurulup kaldığı yerden sürdürülebilir.
+- Masaüstü kısayolu: makineyi Pomona üzerinden doğrudan başlatır.
+- Zamanlanmış otomatik yedek (varsayılan kapalı; eski yedekler silinmez).
+- Birden çok ekran (1–4) ve SSH bağlantı noktası ayarı.
+- Yeni makinede hazır ayarlar: Hafif, Dengeli, Performans.
+
+*English: pause and resume, desktop shortcuts, scheduled backups, multiple displays, SSH port forwarding and creation presets.*
+
 ## 0.8.0
 
 - Disk büyütme: Yönetim sekmesinden sanal diskin boyutu artırılabilir (makine durmuşken; küçültülemez).

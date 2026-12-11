@@ -27,6 +27,9 @@
 
         <views:ManageProgress Margin="0,0,0,12"/>
 
+        <Button Content="{s:T 'Masaüstüne Kısayol Oluştur'}" Command="{Binding ShortcutCommand}"
+                HorizontalAlignment="Left" Margin="0,0,0,13"/>
+
         <Border Style="{StaticResource SectionPanel}">
             <StackPanel>
                 <TextBlock Text="{s:T 'AYARLAR'}" Style="{StaticResource SectionLabel}" Margin="0,0,0,14"/>
@@ -46,6 +49,15 @@
                     <StackPanel Style="{StaticResource Field}">
                         <TextBlock Text="{s:T 'Çözünürlük'}" Style="{StaticResource Label}" Margin="0,0,0,6"/>
                         <ComboBox ItemsSource="{Binding ResolutionChoices}" SelectedItem="{Binding Resolution}"/>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="{s:T 'Ekran sayısı (yalnızca reims-vgpu)'}" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+                        <ComboBox ItemsSource="{Binding DisplayChoices}" SelectedItem="{Binding Displays}"/>
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="{s:T 'SSH portu (boş: kapalı)'}" Style="{StaticResource Label}" Margin="0,0,0,6"/>
+                        <TextBox Text="{Binding SshPort, UpdateSourceTrigger=PropertyChanged}" MaxLength="5"
+                                 ToolTip="{s:T 'Bu bilgisayarda 127.0.0.1 üzerindeki bu port, macOS\'in SSH portuna yönlendirilir. macOS\'te Uzaktan Oturum Açma\'yı açmanız gerekir.'}"/>
                     </StackPanel>
                 </UniformGrid>
                 <StackPanel Orientation="Horizontal" Margin="0,0,0,14">

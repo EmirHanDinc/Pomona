@@ -6,10 +6,15 @@ using Pomona.Models;
 namespace Pomona.Services
 {
     public sealed record VmSettings(
-        int Cpus, int MemoryMiB, string Graphics, string Resolution, bool Audio, bool Network)
+        int Cpus, int MemoryMiB, string Graphics, string Resolution, bool Audio, bool Network,
+        int Displays = 1, int SshPort = 0)
     {
         public static VmSettings From(VirtualMachine vm) => new(
-            vm.CPUs, vm.MemoryMiB, vm.Graphics, vm.Resolution, vm.AudioEnabled, vm.NetworkEnabled);
+            vm.CPUs, vm.MemoryMiB, vm.Graphics, vm.Resolution, vm.AudioEnabled, vm.NetworkEnabled,
+            Value(vm, "display.count", 1), Value(vm, "network.ssh_port", 0));
+
+        private static int Value(VirtualMachine vm, string key, int fallback) =>
+            int.TryParse(vm.Settings.GetValueOrDefault(key), out int value) ? value : fallback;
     }
 
     /// <summary>Yönetim işlemlerinin reims-ctl argümanları.</summary>
@@ -37,6 +42,12 @@ namespace Pomona.Services
 
             if (wanted.Network != current.Network)
                 arguments.AddRange(new[] { "--network", Flag(wanted.Network) });
+
+            if (wanted.Displays != current.Displays)
+                arguments.AddRange(new[] { "--displays", Number(wanted.Displays) });
+
+            if (wanted.SshPort != current.SshPort)
+                arguments.AddRange(new[] { "--ssh-port", Number(wanted.SshPort) });
 
             return arguments.Count > 2 ? arguments.ToArray() : null;
         }

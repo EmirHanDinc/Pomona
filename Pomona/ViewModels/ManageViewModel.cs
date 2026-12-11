@@ -13,7 +13,7 @@ namespace Pomona.ViewModels
         string QemuImg, Func<string, string?> PickFolder, bool CustomVmDirectory = false,
         Func<PerfHost>? PerfProbe = null, Func<Task<string?>>? ListGpus = null, Action? OpenDisplaySettings = null,
         PerformanceStore? Reports = null, Func<int, PerfSample?>? Sample = null,
-        BackupHistory? Backups = null);
+        BackupHistory? Backups = null, Func<string, string, string>? CreateShortcut = null);
 
     /// <summary>
     /// Makineyi kilitleyip durumunu yeniden doğrulayan, sonra işi çalıştıran köprü.
@@ -52,6 +52,8 @@ namespace Pomona.ViewModels
         private string resolution = "";
         private bool audio;
         private bool network;
+        private int displays = 1;
+        private string sshPort = "";
 
         private string cloneName = "";
         private string cloneParent = "";
@@ -92,7 +94,7 @@ namespace Pomona.ViewModels
             this.rescan = rescan;
             InitializePerformance(options);
 
-            SaveCommand = Command(SaveAsync, () => CanModify);
+            SaveCommand = Command(SaveAsync, () => CanModify && WantedSshPort != null);
             EjectCommand = Command(EjectAsync, () => IsManaged && HasInstaller);
             InsertCommand = Command(InsertAsync, () => IsManaged);
             BackupCommand = Command(BackupAsync, () => CanModify);
@@ -114,6 +116,21 @@ namespace Pomona.ViewModels
                 DeleteAsync,
                 () => CanModify && DeleteConfirmation == machine!.ReimsName);
             RestoreCommand = Command(RestoreAsync, () => !IsRunning && RestoreProblem == null);
+
+            ShortcutCommand = new RelayCommand(_ =>
+            {
+                try
+                {
+                    options.CreateShortcut!(machine!.Name, machine.FolderPath);
+                    Status = L.F("\"{0}\" için masaüstü kısayolu oluşturuldu.", machine.Name);
+                }
+                catch (Exception ex) when (
+                    ex is IOException or UnauthorizedAccessException or InvalidOperationException
+                        or System.Runtime.InteropServices.COMException)
+                {
+                    showWarning(L.T("Kısayol oluşturulamadı:\n") + ex.Message);
+                }
+            }, _ => machine != null && options.CreateShortcut != null);
 
             PickCloneParentCommand = new RelayCommand(_ =>
             {
@@ -142,6 +159,7 @@ namespace Pomona.ViewModels
         }
 
         public RelayCommand SaveCommand { get; }
+        public RelayCommand ShortcutCommand { get; }
         public RelayCommand EjectCommand { get; }
         public RelayCommand InsertCommand { get; }
         public RelayCommand BackupCommand { get; }
@@ -202,6 +220,14 @@ namespace Pomona.ViewModels
         public string Resolution { get => resolution; set => Set(ref resolution, value); }
         public bool Audio { get => audio; set => Set(ref audio, value); }
         public bool Network { get => network; set => Set(ref network, value); }
+        public IReadOnlyList<int> DisplayChoices { get; } = new[] { 1, 2, 3, 4 };
+        public int Displays { get => displays; set => Set(ref displays, value); }
+        public string SshPort { get => sshPort; set => Change(ref sshPort, value); }
+
+        // Boş veya 0: yönlendirme yok.
+        private int? WantedSshPort =>
+            SshPort.Trim().Length == 0 ? 0
+            : int.TryParse(SshPort.Trim(), out int port) && port is >= 0 and <= 65535 ? port : null;
 
         private string Installer =>
             machine?.Model.Settings.GetValueOrDefault("q35.installer", "") ?? "";
@@ -372,6 +398,9 @@ namespace Pomona.ViewModels
             Resolution = model.Resolution;
             Audio = model.AudioEnabled;
             Network = model.NetworkEnabled;
+            VmSettings loaded = VmSettings.From(model);
+            Displays = loaded.Displays;
+            SshPort = loaded.SshPort > 0 ? loaded.SshPort.ToString() : "";
             OnPropertyChanged(nameof(InstallerText));
         }
 
@@ -380,7 +409,10 @@ namespace Pomona.ViewModels
         private async Task SaveAsync()
         {
             VirtualMachineViewModel target = machine!;
-            var wanted = new VmSettings(Cpus, MemoryMiB, Graphics, Resolution, Audio, Network);
+            // VMware SVGA tek ekranlıdır; ekran sayısı o zaman değiştirilmez.
+            var wanted = new VmSettings(Cpus, MemoryMiB, Graphics, Resolution, Audio, Network,
+                Graphics == "vmware-svga" ? VmSettings.From(target.Model).Displays : Displays,
+                WantedSshPort!.Value);
             VmSettings current = VmSettings.From(target.Model);
 
             if (ManageCommands.Set(target.ReimsName!, current, wanted) == null)
@@ -451,6 +483,29 @@ namespace Pomona.ViewModels
                 Status = L.T("Yedek hazır: ") + folder;
                 return true;
             }), cancellable: true);
+        }
+
+        /// <summary>Onay sormadan yedekler; makine yine kilitlenir ve durduğu doğrulanır.</summary>
+        public async Task<bool> AutoBackupAsync(VirtualMachineViewModel target, string destination)
+        {
+            if (IsRunning)
+                return false;
+
+            bool done = false;
+
+            await LongAsync(() => run(target, L.T("Otomatik yedek alınıyor…"), true, async _ =>
+            {
+                string folder = await VmBackup.CopyAsync(
+                    target.Model, destination, Report(), cancellation!.Token);
+
+                Backups.Remember(target.FolderPath, DateTime.Now);
+                target.LastBackup = DateTime.Now;
+                OnPropertyChanged(nameof(BackupReminder));
+                Status = L.T("Yedek hazır: ") + folder;
+                return done = true;
+            }), cancellable: true);
+
+            return done;
         }
 
         private async Task CloneAsync()
