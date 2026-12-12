@@ -23,7 +23,7 @@ if (Environment.GetEnvironmentVariable("POMONA_WIN") is string winCommand)
     async Task<string> Qmp(params string[] lines)
     {
         using var sock = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
-        await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.SocketFile(winFolder)));
+        await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.LiveSocket(winFolder)!));
         using var ns = new System.Net.Sockets.NetworkStream(sock);
         using var rd = new StreamReader(ns); using var wr = new StreamWriter(ns) { AutoFlush = true };
         await rd.ReadLineAsync();
@@ -42,6 +42,28 @@ if (Environment.GetEnvironmentVariable("POMONA_WIN") is string winCommand)
             Console.WriteLine("olustu: " + made.Success + " " + made.Error);
             CommandResult up = await winRunner.RunAsync(VmAction.Start, WinName, default);
             Console.WriteLine("basladi: " + up.Success + " " + up.Error);
+            break;
+        }
+        case "gui":
+        {
+            winRunner.Display = "gtk,zoom-to-fit=off";
+            var cfg = new GuestConfig { Name = "pencere deneme", Os = Enum.Parse<GuestOs>(winArgs[2]), Cpus = 2, MemoryMiB = 1024, DiskGiB = 2, Iso = winArgs[1] };
+            string gf = GuestStore.FolderOf(cfg.Name);
+            await winRunner.CreateFilesAsync(cfg, default);
+            Console.WriteLine("basladi: " + (await winRunner.RunAsync(VmAction.Start, cfg.Name, default)).Success);
+            int gpid = GuestRunner.RunningPid(gf, out _)!.Value;
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(14));
+            await GuestWindow.StyleAsync(gf, cfg, gpid, cts.Token);
+            nint w = GuestWindow.FindWindow(gpid);
+            Console.WriteLine("pencere: " + (w != 0) + " baslik='" + (w != 0 ? GuestWindow.CurrentTitle(w) : "") + "' beklenen='" + GuestWindow.Title(cfg) + "' simge=" + (w != 0 && GuestWindow.BigIcon(w) != 0));
+            foreach (var os in new[] { GuestOs.Linux, GuestOs.Windows })
+            {
+                using var bmp = GuestWindow.CreateIcon(os, 256).ToBitmap();
+                bmp.Save(Path.Combine(Path.GetTempPath(), "pomona-icon-" + os + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            await winRunner.RunAsync(VmAction.ForceStop, cfg.Name, default);
+            await winRunner.ManageAsync(new[] { "delete", cfg.Name, "-y" });
+            Console.WriteLine("temizlendi: " + !Directory.Exists(gf));
             break;
         }
         case "start":
@@ -86,7 +108,8 @@ if (Environment.GetEnvironmentVariable("POMONA_WIN") is string winCommand)
             break;
         case "socktest":
         {
-            string p = Path.Combine(winFolder, "probe.sock");
+            string p = Path.Combine(winArgs.Length > 1 ? winArgs[1] : winFolder, "probe.sock");
+            Directory.CreateDirectory(Path.GetDirectoryName(p)!);
             using var server = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
             server.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(p)); server.Listen(1);
             using var cl = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
@@ -99,7 +122,7 @@ if (Environment.GetEnvironmentVariable("POMONA_WIN") is string winCommand)
         case "qs":
         {
             int? qpid = GuestRunner.RunningPid(winFolder, out bool unv);
-            Console.WriteLine("pid " + qpid + " unverified " + unv + " sock " + GuestCommand.SocketFile(winFolder) + " exists " + File.Exists(GuestCommand.SocketFile(winFolder)));
+            Console.WriteLine("pid " + qpid + " unverified " + unv + " sock " + GuestCommand.LiveSocket(winFolder));
             Console.WriteLine(await QmpClient.ExecuteAsync(winFolder, "query-status", qpid));
             break;
         }
@@ -157,6 +180,19 @@ try
     // --- Makine adları ---
     Check("geçerli ad", VmNames.Problem("macos-1", Array.Empty<string>(), Path.Combine(temp, "yok")) == null);
     Check("boşluklu ad reddedilir", !VmNames.IsValid("mac os"));
+    Check("konuk pencere başlığı ad ve sistemi içerir", GuestWindow.Title(new GuestConfig { Name = "Win 10", Os = GuestOs.Windows }) == "Win 10 — Windows" &&
+        GuestWindow.Title(new GuestConfig { Name = "Pengu", Os = GuestOs.Linux }) == "Pengu — Linux");
+    Check("her makinenin görev çubuğu kimliği ayrı", GuestWindow.AppId(@"C:\m\a") != GuestWindow.AppId(@"C:\m\b") &&
+        GuestWindow.AppId(@"C:\M\A") == GuestWindow.AppId(@"C:\m\a") && GuestWindow.AppId(@"C:\m\a").StartsWith("Pomona.Guest."));
+    Check("başlık rengi RGB'den BGR'ye çevrilir", GuestWindow.ToColorRef(0x112233) == 0x332211);
+    Check("işletim sistemi simgesi istenen boyutta çizilir",
+        GuestWindow.CreateIcon(GuestOs.Linux, 32).Width == 32 && GuestWindow.CreateIcon(GuestOs.Windows, 16).Height == 16);
+    Check("Linux ve Windows makinesinde boşluklu ad olur", VmNames.IsValidGuest("Windows 10 Pro") &&
+        VmNames.Problem("Windows 10 Pro", Array.Empty<string>(), Path.Combine(temp, "yok"), guest: true) == null);
+    Check("konuk adı boşlukla başlayamaz veya bitemez", !VmNames.IsValidGuest(" Win") && !VmNames.IsValidGuest("Win ") &&
+        !VmNames.IsValidGuest("Win.") && !VmNames.IsValidGuest("-Win"));
+    Check("konuk adı aygıt adı ve tehlikeli karakter olamaz", !VmNames.IsValidGuest("CON") && !VmNames.IsValidGuest("nul.txt") &&
+        !VmNames.IsValidGuest(@"a") && !VmNames.IsValidGuest("a/b") && !VmNames.IsValidGuest("a:b") && !VmNames.IsValidGuest(new string('a', 65)));
     Check("tire ile başlayan ad reddedilir", !VmNames.IsValid("-mac"));
     Check("yedek adı reddedilir", VmNames.Problem("mac-backup", Array.Empty<string>(), "yok") != null);
     Check("var olan ad reddedilir", VmNames.Problem("Mac", new[] { "mac" }, "yok") != null);
@@ -737,7 +773,7 @@ try
     GuestStore.Root = guestRoot;
     string qemuBin = Path.GetDirectoryName(qemuImg) ?? "";
     var runner = new GuestRunner(Path.Combine(qemuBin, "qemu-system-x86_64.exe"), qemuImg) { Display = "none" };
-    var gl = new GuestConfig { Name = "deneme-linux", Os = GuestOs.Linux, Cpus = 1, MemoryMiB = 512, DiskGiB = 1 };
+    var gl = new GuestConfig { Name = "deneme linux 1", Os = GuestOs.Linux, Cpus = 1, MemoryMiB = 512, DiskGiB = 1 };
     string glFolder = GuestStore.FolderOf(gl.Name);
 
     Check("konuk makine dosyaları yapılır", (await runner.CreateFilesAsync(gl, default)).Success &&
@@ -767,6 +803,18 @@ try
             Directory.Exists(glFolder));
         Check("konuk zorla kapatılır", (await runner.RunAsync(VmAction.ForceStop, gl.Name, default)).Success &&
             runner.States().Values.Single().State == Pomona.Models.VmState.Stopped);
+
+        // QEMU sert sonlandırılırsa (çökme, görev yöneticisi) soket dosyası kalır; yeniden başlatma ve silme yine çalışmalı.
+        Check("konuk yeniden başlar", (await runner.RunAsync(VmAction.Start, gl.Name, default)).Success);
+        int? hardPid = runner.States().Values.Single().Pid;
+        string? hardSocket = GuestCommand.LiveSocket(glFolder);
+        Check("soket makine klasöründe değil", hardSocket != null && !hardSocket.StartsWith(glFolder, StringComparison.OrdinalIgnoreCase));
+        System.Diagnostics.Process.GetProcessById(hardPid!.Value).Kill();
+        await Task.Delay(1500);
+        Check("sert sonlanan konuk kapalı görünür", runner.States().Values.Single().State == Pomona.Models.VmState.Stopped);
+        Check("sert sonlandıktan sonra konuk yeniden başlar", (await runner.RunAsync(VmAction.Start, gl.Name, default)).Success &&
+            runner.States().Values.Single().State == Pomona.Models.VmState.Running);
+        Check("konuk yine zorla kapatılır", (await runner.RunAsync(VmAction.ForceStop, gl.Name, default)).Success);
     }
 
     // ISO bulma ve indirme.
@@ -921,7 +969,7 @@ try
         {
             // screendump için dosya adı gerekir; QmpClient yalnızca argümansız komut gönderdiğinden doğrudan soket.
             using var sock = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
-            await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.SocketFile(bootFolder)));
+            await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.LiveSocket(bootFolder)!));
             using var ns = new System.Net.Sockets.NetworkStream(sock);
             using var rd = new StreamReader(ns); using var wr = new StreamWriter(ns) { AutoFlush = true };
             await rd.ReadLineAsync();

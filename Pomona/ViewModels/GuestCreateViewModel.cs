@@ -184,7 +184,7 @@ namespace Pomona.ViewModels
         {
             get
             {
-                if (VmNames.Problem(Name, existingNames(), TargetFolder) is string problem)
+                if (VmNames.Problem(Name, existingNames(), TargetFolder, guest: true) is string problem)
                     return problem;
 
                 int minimum = os == GuestOs.Windows ? 40 : 8;

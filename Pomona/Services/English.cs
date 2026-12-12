@@ -222,6 +222,8 @@ namespace Pomona.Services
             ["Sayfayı Aç"] = "Open Page",
             ["Pro sürümü için ISO'yu Microsoft'un sayfasından indirin, sonra Gözat ile seçin. Kurulumda Windows Pro'yu seçin; etkinleştirmek için lisans gerekir. Lisans istemiyorsanız Enterprise (90 gün deneme) otomatik indirilir."] = "For Pro, download the ISO from Microsoft's page, then pick it with Browse. Choose Windows Pro during setup; a license is needed to activate it. If you have no license, Enterprise (90-day trial) downloads automatically.",
             ["Sayfadan ISO'yu indirip Gözat ile seçin."] = "Download the ISO from the page and pick it with Browse.",
+            ["Ad en fazla 64 karakter olmalı; yalnızca İngilizce harf, rakam, boşluk, '-', '_' ve '.' içerebilir. '-', '.' veya boşlukla başlayamaz; boşluk veya '.' ile bitemez."] = "The name must be at most 64 characters and may contain only English letters, digits, spaces, '-', '_' and '.'. It cannot start with '-', '.' or a space, or end with a space or '.'.",
+            ["Makine dosyaları silinemedi: {0}\n\n{1}"] = "The machine files could not be deleted: {0}\n\n{1}",
             ["Windows Hypervisor Platform açık"] = "Windows Hypervisor Platform is on",
             ["Windows Hypervisor Platform kapalı"] = "Windows Hypervisor Platform is off",
             ["\"Windows özelliklerini aç veya kapat\" bölümünden açıp bilgisayarı yeniden başlatın. Açılamıyorsa BIOS'ta sanallaştırmayı etkinleştirin."] = "Turn it on in \"Turn Windows features on or off\" and restart. If you cannot, enable virtualization in the BIOS.",

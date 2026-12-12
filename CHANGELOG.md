@@ -1,5 +1,13 @@
 # Sürüm notları
 
+## 0.11.2
+
+- Düzeltme: Linux ve Windows makineleri silinemiyordu. Denetim soketi artık makine klasöründe değil geçici klasörde, her başlatmada yeni adla tutuluyor; zorla kapatılan makine sonraki başlatmayı ve silmeyi engellemiyor. Silme, takılan eski soket dosyası yüzünden yarıda kalmıyor.
+- Linux ve Windows pencereleri QEMU simgesiyle değil, kendi simgesi ve "Ad — Sistem" başlığıyla açılıyor; Windows 11'de koyu, renkli başlık çubuğu var. Her makinenin görev çubuğu kimliği ayrı: pencereler birbiriyle ve Android emülatörü gibi başka QEMU pencereleriyle birleşmiyor.
+- Linux ve Windows makinelerinin adında boşluk kullanılabilir ("Windows 10 Pro" gibi). macOS makineleri için ad kuralı reims-ctl'den geldiği için aynı kaldı (harf, rakam, '-', '_', '.').
+
+*English: Fixed Linux and Windows machines that could not be deleted (control socket now lives in the temp folder with a fresh name per start). Their windows now open with their own icon, a "Name — System" title and a dark colored title bar instead of the QEMU icon, and no longer group with other QEMU windows in the taskbar. Names of Linux and Windows machines can contain spaces; macOS names keep the reims-ctl rule.*
+
 ## 0.11.1
 
 - Düzeltme: Windows makineleri açılışta takılıyordu (dört işlemci tam yükte, ekran donuk). Sanal makine ayarı düzeltildi; Windows 10 artık gerçek ISO ile kuruluyor ve açılıyor.

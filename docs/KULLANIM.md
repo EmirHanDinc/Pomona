@@ -111,6 +111,7 @@ Ayrıntılar > Yönetim bölümünde:
 
 Sol menüdeki **Linux ve Windows** sayfasından kendi ISO'nuzla makine oluşturabilirsiniz.
 
+- Makine adında boşluk kullanabilirsiniz ("Windows 10 Pro"); macOS makinelerinde ad reims-ctl kuralına bağlıdır, boşluk olmaz.
 - Makine, Pomona'nın kendi klasöründe (`%LOCALAPPDATA%\Pomona\guests`) yapılır; macOS makinelerinize dokunulmaz.
 - Linux virtio, Windows ise NVMe, e1000e ve standart VGA kullanır; ek sürücü gerekmez. Ekran yazılımla çizilir, 3B hızlandırma yoktur.
 - ISO'yu elle seçebilir ya da **Otomatik indir** bölümünden listeden seçip **Bul ve İndir**'e basabilirsiniz. Pomona en güncel sürümü kaynağın kendi listesinden bulur, dosya adını ve boyutu gösterip sizden onay ister, `%LOCALAPPDATA%\Pomona\isos` klasörüne indirir. Linux ISO'ları yayımlanan SHA-256 özetiyle doğrulanır; uyuşmazsa dosya silinir. Windows 10/11 için Microsoft'un 90 günlük değerlendirme sürümü indirilir (Microsoft özet yayımlamadığı için yalnızca boyut doğrulanır; değerlendirme koşulları geçerlidir). Daha önce indirilip doğrulanan ISO yeniden indirilmez.

@@ -130,18 +130,38 @@ namespace Pomona.Services
         public static string PidFile(string folder) => Path.Combine(folder, "qemu.pid");
         public static string LogFile(string folder) => Path.Combine(folder, "qemu.log");
 
-        /// <summary>QMP soketi; yol sokete sığmayacak kadar uzunsa geçici klasörde.</summary>
-        public static string SocketFile(string folder)
+        /// <summary>Bu makinenin soketlerinin ortak ön eki (geçici klasörde).</summary>
+        public static string SocketPrefix(string folder) =>
+            "pomona-" + Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..12] + "-";
+
+        /// <summary>
+        /// Her başlatmada yeni bir QMP soketi, geçici klasörde. Soket makine klasörüne konmaz: AppData altında
+        /// soket dosyaları bağlanamaz ve silinemez hâle geliyor, bu da makinenin silinmesini engelliyordu.
+        /// Zorla kapatılan QEMU'nun bıraktığı soket dosyası da bir sonraki başlatmayı engellemesin diye ad her seferinde yenidir.
+        /// </summary>
+        public static string NewSocketFile(string folder) =>
+            Path.Combine(Path.GetTempPath(), SocketPrefix(folder) + Guid.NewGuid().ToString("N")[..8] + ".sock");
+
+        /// <summary>Çalışan makinenin kullandığı soket; makine çalışmıyorsa null.</summary>
+        public static string? LiveSocket(string folder) =>
+            GuestRunner.RunningPid(folder, out _) is int pid && QmpClient.CommandLine(pid) is string line
+                ? QmpClient.SocketPath(line)
+                : null;
+
+        /// <summary>Önceki başlatmalardan kalan soket dosyalarını silmeyi dener; silinemeyen yok sayılır.</summary>
+        public static void CleanOldSockets(string folder)
         {
-            string path = Path.Combine(folder, "qmp.sock");
+            try
+            {
+                foreach (string old in Directory.EnumerateFiles(Path.GetTempPath(), SocketPrefix(folder) + "*.sock"))
+                {
+                    try { File.Delete(old); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
 
-            if (path.Length < 100)
-                return path;
-
-            string hash = Convert.ToHexString(
-                System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..16];
-
-            return Path.Combine(Path.GetTempPath(), "pomona-" + hash + ".sock");
+                File.Delete(Path.Combine(folder, "qmp.sock"));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
 
         public static List<string> Arguments(
@@ -219,7 +239,7 @@ namespace Pomona.Services
                 "-boot", "menu=off",
                 "-monitor", "none",
                 "-serial", "none",
-                "-qmp", "unix:" + SocketFile(folder) + ",server=on,wait=off",
+                "-qmp", "unix:" + NewSocketFile(folder) + ",server=on,wait=off",
                 "-pidfile", PidFile(folder)
             });
 
@@ -246,7 +266,7 @@ namespace Pomona.Services
             Path.GetFullPath(Path.Combine(Path.GetDirectoryName(qemuSystem)!, "..", "share"));
 
         public bool Has(string name) => Directory.Exists(GuestStore.Root) &&
-            VmNames.IsValid(name) && GuestStore.IsGuestFolder(GuestStore.FolderOf(name));
+            VmNames.IsValidGuest(name) && GuestStore.IsGuestFolder(GuestStore.FolderOf(name));
 
         /// <summary>Disk ve değişken deposu yoksa yapar; var olana dokunmaz.</summary>
         public async Task<CommandResult> CreateFilesAsync(GuestConfig config, CancellationToken cancellation)
@@ -395,7 +415,7 @@ namespace Pomona.Services
             try
             {
                 File.Delete(GuestCommand.PidFile(folder));
-                File.Delete(GuestCommand.SocketFile(folder));
+                GuestCommand.CleanOldSockets(folder);
 
                 var info = new ProcessStartInfo(qemuSystem)
                 {
@@ -636,7 +656,7 @@ namespace Pomona.Services
             string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
             string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(GuestStore.Root));
 
-            if (!VmNames.IsValid(name) ||
+            if (!VmNames.IsValidGuest(name) ||
                 !string.Equals(Path.GetDirectoryName(full), root, StringComparison.OrdinalIgnoreCase) ||
                 !GuestStore.IsGuestFolder(full))
             {
@@ -646,7 +666,31 @@ namespace Pomona.Services
             if (RunningPid(full, out bool unverified) != null || unverified)
                 return new CommandResult(false, L.T("Makine çalışıyor veya durumu doğrulanamadı; silinmedi."));
 
-            Directory.Delete(full, recursive: true);
+            try
+            {
+                Directory.Delete(full, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Eski sürümlerin bıraktığı soket dosyaları Windows'ta silinemeyebilir. Önce her şey silinir,
+                // sonunda guest.json kaldırılır: makine listeden çıkar, artık dosya kalıntısı zararsızdır.
+                foreach (string file in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories)
+                             .OrderBy(f => Path.GetFileName(f) == GuestStore.FileName))
+                {
+                    try { File.Delete(file); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+                }
+
+                try { Directory.Delete(full, recursive: true); } catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
+
+                if (Directory.Exists(full))
+                {
+                    if (GuestStore.IsGuestFolder(full))
+                        return new CommandResult(false, L.F("Makine dosyaları silinemedi: {0}\n\n{1}", full, ex.Message));
+
+                    return new CommandResult(true, null);
+                }
+            }
+
             return new CommandResult(true, null);
         }
     }

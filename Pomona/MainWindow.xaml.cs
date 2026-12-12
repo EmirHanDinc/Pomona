@@ -132,6 +132,13 @@ namespace Pomona
             // Çalışan makinenin penceresine denetim çubuğu eklenir.
             viewModel.MachineStarted += async (folder, pid) =>
             {
+                // Linux ve Windows pencereleri kendi simgesini ve başlığını alır.
+                if (GuestStore.Read(folder) is GuestConfig guest)
+                {
+                    await GuestWindow.StyleAsync(folder, guest, pid);
+                    return;
+                }
+
                 if (store.Current.EmulatorControls)
                     await AttachBarAsync(folder, pid);
             };

@@ -3,7 +3,7 @@
 ; indirilen bileşenlere ve sanal makinelere dokunmaz.
 
 #ifndef AppVersion
-  #define AppVersion "0.11.1"
+  #define AppVersion "0.11.2"
 #endif
 
 [Setup]
