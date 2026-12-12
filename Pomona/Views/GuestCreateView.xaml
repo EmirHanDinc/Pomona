@@ -57,11 +57,13 @@
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Content="{s:T 'İptal'}" Margin="8,0,0,0"
                                             Command="{Binding CancelDownloadCommand}"/>
-                                    <Button DockPanel.Dock="Right" Content="{s:T 'Bul ve İndir'}" Margin="8,0,0,0"
+                                    <Button DockPanel.Dock="Right" Content="{Binding FindText}" Margin="8,0,0,0"
                                             Command="{Binding FindIsoCommand}"/>
                                     <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
                                               DisplayMemberPath="Title"/>
                                 </DockPanel>
+                                <TextBlock Text="{Binding SourceHint}" Style="{StaticResource Message}" Margin="0,8,0,0"
+                                           Foreground="{DynamicResource Neutral}"/>
                                 <ProgressBar Height="3" Margin="0,8,0,0" BorderThickness="0" Maximum="100"
                                              Value="{Binding DownloadPercent, Mode=OneWay}"
                                              Visibility="{Binding IsDownloading, Converter={StaticResource Visible}}"/>

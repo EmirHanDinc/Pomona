@@ -1,5 +1,12 @@
 # Sürüm notları
 
+## 0.11.1
+
+- Düzeltme: Windows makineleri açılışta takılıyordu (dört işlemci tam yükte, ekran donuk). Sanal makine ayarı düzeltildi; Windows 10 artık gerçek ISO ile kuruluyor ve açılıyor.
+- Windows seçilince sürüm sorulur: Pro (Microsoft'un sayfasından, lisans gerekir) ya da Enterprise (90 gün deneme, otomatik indirilir).
+
+*English: Fixed Windows machines hanging at boot; Windows 10 now installs and starts from a real ISO. Choosing Windows now asks for Pro (from Microsoft's page, license required) or Enterprise (90-day trial, downloaded automatically).*
+
 ## 0.11.0
 
 - Linux ve Windows makineleri: kendi ISO'nuzdan kurulan, WHPX ile hızlandırılan makineler ("Linux ve Windows" sayfası). Disk ve ağ için ek sürücü gerekmez; macOS makinelerine dokunulmaz.

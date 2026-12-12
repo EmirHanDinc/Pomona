@@ -10,6 +10,112 @@ using Pomona.ViewModels;
 // Testler yalnızca geçici klasörde ve sahte veriyle çalışır: gerçek sanal makinelere,
 // ayarlara, kayıt defterine ve ağa dokunmaz. Çıkış kodu başarısız test sayısıdır.
 
+// Elle deneme kipi (testler değil): POMONA_WIN=<komut> ile gerçek Pomona klasöründe bir Windows konuğunu yönetir.
+if (Environment.GetEnvironmentVariable("POMONA_WIN") is string winCommand)
+{
+    string[] winArgs = winCommand.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var comps = ComponentLocator.CreateDefault().Find();
+    var winRunner = new GuestRunner(comps.QemuSystem, comps.QemuImg) { Display = "none" };
+    const string WinName = "win10-deneme";
+    GuestStore.Root = Path.Combine(Path.GetTempPath(), "pomona-win");
+    string winFolder = GuestStore.FolderOf(WinName);
+
+    async Task<string> Qmp(params string[] lines)
+    {
+        using var sock = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+        await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.SocketFile(winFolder)));
+        using var ns = new System.Net.Sockets.NetworkStream(sock);
+        using var rd = new StreamReader(ns); using var wr = new StreamWriter(ns) { AutoFlush = true };
+        await rd.ReadLineAsync();
+        await wr.WriteAsync("{\"execute\":\"qmp_capabilities\"}\n"); await rd.ReadLineAsync();
+        var sb = new System.Text.StringBuilder();
+        foreach (string line in lines) { await wr.WriteAsync(line + "\n"); sb.AppendLine(await rd.ReadLineAsync()); }
+        return sb.ToString().Trim();
+    }
+
+    switch (winArgs[0])
+    {
+        case "prep":
+        {
+            var cfg = new GuestConfig { Name = WinName, Os = GuestOs.Windows, Cpus = 4, MemoryMiB = 4096, DiskGiB = 40, Iso = winArgs[1] };
+            CommandResult made = await winRunner.CreateFilesAsync(cfg, default);
+            Console.WriteLine("olustu: " + made.Success + " " + made.Error);
+            CommandResult up = await winRunner.RunAsync(VmAction.Start, WinName, default);
+            Console.WriteLine("basladi: " + up.Success + " " + up.Error);
+            break;
+        }
+        case "start":
+            { var st = await winRunner.RunAsync(VmAction.Start, WinName, default); Console.WriteLine("basladi: " + st.Success + " " + st.Error); }
+            break;
+        case "key":
+            foreach (string k in winArgs[1].Split(','))
+            {
+                string keys = string.Join(",", k.Split('+').Select(q => "{\"type\":\"qcode\",\"data\":\"" + q + "\"}"));
+                Console.WriteLine(await Qmp("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[" + keys + "]}}"));
+                await Task.Delay(300);
+            }
+            break;
+        case "spam":
+            for (int i = 0; i < int.Parse(winArgs[1]); i++)
+            {
+                await Qmp("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[{\"type\":\"qcode\",\"data\":\"spc\"}]}}");
+                await Task.Delay(500);
+            }
+            break;
+        case "click":
+        {
+            int x = int.Parse(winArgs[1]) * 32767 / 1024, y = int.Parse(winArgs[2]) * 32767 / 768;
+            string move = "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":" + x + "}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":" + y + "}}]}}";
+            await Qmp(move);
+            await Qmp("{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"btn\",\"data\":{\"button\":\"left\",\"down\":true}}]}}");
+            await Qmp("{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"btn\",\"data\":{\"button\":\"left\",\"down\":false}}]}}");
+            break;
+        }
+        case "type":
+            foreach (char c in string.Join(" ", winArgs.Skip(1)))
+            {
+                string q = char.IsLetterOrDigit(c) ? c.ToString().ToLowerInvariant() : c switch { ' ' => "spc", '.' => "dot", '\\' => "backslash", '-' => "minus", ':' => "shift+semicolon", _ => "" };
+                if (q.Length == 0) continue;
+                string keys = string.Join(",", q.Split('+').Select(z => "{\"type\":\"qcode\",\"data\":\"" + z + "\"}"));
+                await Qmp("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[" + (char.IsUpper(c) ? "{\"type\":\"qcode\",\"data\":\"shift\"}," : "") + keys + "]}}");
+                await Task.Delay(120);
+            }
+            break;
+        case "shot":
+            Console.WriteLine(await Qmp("{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"" + winArgs[1].Replace("\\", "/") + "\"}}"));
+            break;
+        case "socktest":
+        {
+            string p = Path.Combine(winFolder, "probe.sock");
+            using var server = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            server.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(p)); server.Listen(1);
+            using var cl = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            await cl.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(p));
+            Console.WriteLine("probe connect ok");
+            cl.Close(); server.Close();
+            try { File.Delete(p); Console.WriteLine("probe delete ok " + File.Exists(p)); } catch (Exception e) { Console.WriteLine("probe delete: " + e.Message); }
+            break;
+        }
+        case "qs":
+        {
+            int? qpid = GuestRunner.RunningPid(winFolder, out bool unv);
+            Console.WriteLine("pid " + qpid + " unverified " + unv + " sock " + GuestCommand.SocketFile(winFolder) + " exists " + File.Exists(GuestCommand.SocketFile(winFolder)));
+            Console.WriteLine(await QmpClient.ExecuteAsync(winFolder, "query-status", qpid));
+            break;
+        }
+        case "status":
+        {
+            Console.WriteLine(await Qmp("{\"execute\":\"query-status\"}"));
+            break;
+        }
+        case "stop":
+            Console.WriteLine("durdu: " + (await winRunner.RunAsync(VmAction.ForceStop, WinName, default)).Success);
+            break;
+    }
+
+    return 0;
+}
+
 int passed = 0, failed = 0;
 string temp = Path.Combine(Path.GetTempPath(), "pomona-tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(temp);
@@ -208,9 +314,18 @@ try
     File.WriteAllText(fakeProgram, "@echo acildi>>\"" + order + "\"\r\n@exit\r\n");
     using (var relaunch = System.Diagnostics.Process.Start(AppUpdater.Command(fakeSetup, fakeProgram))!)
         relaunch.WaitForExit(20000);
-    for (int i = 0; i < 400 && !(File.Exists(order) && File.ReadAllText(order).Contains("acildi")); i++)
+    for (int i = 0; i < 400; i++)
+    {
+        try
+        {
+            if (File.Exists(order) && File.ReadAllLines(order).Length >= 2)
+                break;
+        }
+        catch (IOException) { }
+
         await Task.Delay(100);
-    Check("güncellemeden sonra program yeniden açılır",
+    }
+    Check("güncellemeden sonra program yeniden açılır" + " [" + string.Join("|", File.Exists(order) ? File.ReadAllLines(order) : new[] { "yok" }) + "]",
         File.ReadAllLines(order).SequenceEqual(new[] { "kuruldu", "acildi" }));
     int enableCode = 3010;
     bool hypervisorOn = false;
@@ -751,7 +866,7 @@ try
         {
             using var web = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
 
-            foreach (IsoSource source in IsoCatalog.All)
+            foreach (IsoSource source in IsoCatalog.All.Where(s => !s.IsManual))
             {
                 IsoOffer offer = await source.Resolve(web, CancellationToken.None);
                 Check("kaynak çözülür: " + source.Title,
@@ -772,6 +887,17 @@ try
     // İsteğe bağlı gerçek önyükleme: POMONA_GUEST_ISO ve POMONA_GUEST_SHOT ortam değişkenleri verilirse.
     string? bootIso = Environment.GetEnvironmentVariable("POMONA_GUEST_ISO");
     // POMONA_GUEST_DL=1: ISO'yu uygulamanın indiricisiyle gerçekten indirir (Alpine, küçük).
+    if (Environment.GetEnvironmentVariable("POMONA_GUEST_DL") == "win10")
+    {
+        using var real = new HttpClient();
+        IsoOffer offer10 = await IsoCatalog.For(GuestOs.Windows).Single(s => s.Title.StartsWith("Windows 10")).Resolve(real, default);
+        Console.WriteLine("win10: " + offer10.FileName + " " + offer10.Size);
+        int last10 = -1;
+        string path10 = await IsoDownloader.DownloadAsync(real, offer10, IsoDownloader.DefaultFolder,
+            new Progress<int>(p => { if (p / 5 != last10) { last10 = p / 5; Console.WriteLine("win10 %" + p); } }));
+        Console.WriteLine("win10 hazir: " + path10 + " " + await IsoDownloader.VerifyAsync(path10, offer10));
+        Environment.Exit(0);
+    }
     if (Environment.GetEnvironmentVariable("POMONA_GUEST_DL") == "1")
     {
         using var real = new HttpClient();

@@ -152,7 +152,7 @@ namespace Pomona.Services
             var args = new List<string>
             {
                 "-name", config.Name,
-                "-machine", "q35,accel=whpx,kernel-irqchip=off",
+                "-machine", "q35,accel=whpx",
                 "-cpu", "Skylake-Client-noTSX-IBRS,+ssse3,+sse4.2,+popcnt,+aes,+xsave,+xsaveopt",
                 "-smp", config.Cpus.ToString(CultureInfo.InvariantCulture),
                 "-m", config.MemoryMiB.ToString(CultureInfo.InvariantCulture),

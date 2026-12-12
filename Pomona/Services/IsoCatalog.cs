@@ -15,7 +15,12 @@ namespace Pomona.Services
         string Title, GuestOs Os, string Url, string FileName, string? Sha256, long Size, string? Note);
 
     /// <summary>Katalogdaki bir kaynak. Güncel sürüm her seferinde kaynağın kendi listesinden bulunur.</summary>
-    public sealed record IsoSource(string Title, GuestOs Os, Func<HttpClient, CancellationToken, Task<IsoOffer>> Resolve);
+    public sealed record IsoSource(
+        string Title, GuestOs Os, Func<HttpClient, CancellationToken, Task<IsoOffer>> Resolve, string? Page = null)
+    {
+        /// <summary>Kaynağın sabit bir indirme adresi yoksa (Microsoft'un Pro ISO'su): kullanıcı bu sayfadan indirir.</summary>
+        public bool IsManual => Page != null;
+    }
 
     /// <summary>
     /// Bilinen resmî kaynaklardan en güncel ISO'yu bulur: Linux için dağıtımın yayımladığı SHA-256
@@ -38,6 +43,12 @@ namespace Pomona.Services
                     new Regex(@"^debian-[\d.]+-amd64-netinst\.iso$"),
                     L.T("Debian netinst kurulum sırasında paketleri internetten indirir; ağ açık olmalı."), token)),
             new IsoSource(L.T("Alpine Linux (küçük, deneme için)"), GuestOs.Linux, ResolveAlpineAsync),
+            new IsoSource(L.T("Windows 11 Pro (Microsoft sayfasından, lisans gerekir)"), GuestOs.Windows,
+                (_, _) => throw new InvalidOperationException("manual"),
+                "https://www.microsoft.com/software-download/windows11"),
+            new IsoSource(L.T("Windows 10 Pro (Microsoft sayfasından, lisans gerekir)"), GuestOs.Windows,
+                (_, _) => throw new InvalidOperationException("manual"),
+                "https://www.microsoft.com/software-download/windows10ISO"),
             new IsoSource(L.T("Windows 11 Enterprise (90 gün deneme)"), GuestOs.Windows, (http, token) =>
                 ResolveFixedAsync(http, L.T("Windows 11 Enterprise (90 gün deneme)"),
                     "https://go.microsoft.com/fwlink/p/?LinkID=2334167&clcid=0x409&culture=en-us&country=US", token)),

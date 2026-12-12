@@ -65,7 +65,7 @@ namespace Pomona.ViewModels
             selectedSource = Sources.FirstOrDefault();
 
             CreateCommand = new RelayCommand(_ => _ = CreateAsync(), _ => !IsRunning && !IsDownloading && ValidationMessage == null);
-            FindIsoCommand = new RelayCommand(_ => _ = FindIsoAsync(), _ => http != null && !IsDownloading && !IsRunning && SelectedSource != null);
+            FindIsoCommand = new RelayCommand(_ => _ = FindIsoAsync(), _ => !IsDownloading && !IsRunning && SelectedSource != null && (http != null || SelectedSource.IsManual));
             CancelDownloadCommand = new RelayCommand(_ => downloadCancel?.Cancel(), _ => IsDownloading);
             BrowseCommand = new RelayCommand(_ =>
             {
@@ -91,8 +91,22 @@ namespace Pomona.ViewModels
         public IsoSource? SelectedSource
         {
             get => selectedSource;
-            set => Set(ref selectedSource, value);
+            set
+            {
+                if (Set(ref selectedSource, value))
+                {
+                    OnPropertyChanged(nameof(FindText));
+                    OnPropertyChanged(nameof(SourceHint));
+                }
+            }
         }
+
+        /// <summary>Pro gibi sabit adresi olmayan kaynaklarda düğme sayfayı açar.</summary>
+        public string FindText => SelectedSource?.IsManual == true ? L.T("Sayfayı Aç") : L.T("Bul ve İndir");
+
+        public string SourceHint => SelectedSource?.IsManual == true
+            ? L.T("Pro sürümü için ISO'yu Microsoft'un sayfasından indirin, sonra Gözat ile seçin. Kurulumda Windows Pro'yu seçin; etkinleştirmek için lisans gerekir. Lisans istemiyorsanız Enterprise (90 gün deneme) otomatik indirilir.")
+            : "";
 
         public bool IsDownloading
         {
@@ -234,6 +248,13 @@ namespace Pomona.ViewModels
         /// <summary>En güncel ISO'yu kaynağından bulur, boyutu gösterip onay alır, indirir ve doğrular.</summary>
         public async Task FindIsoAsync()
         {
+            if (SelectedSource is { IsManual: true } manual)
+            {
+                openLink(manual.Page!);
+                DownloadStatus = L.T("Sayfadan ISO'yu indirip Gözat ile seçin.");
+                return;
+            }
+
             if (http == null || SelectedSource == null || IsDownloading)
                 return;
 
