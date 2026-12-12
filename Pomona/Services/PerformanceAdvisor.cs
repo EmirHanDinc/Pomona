@@ -73,7 +73,7 @@ namespace Pomona.Services
         {
             var tips = new List<PerfTip>();
 
-            if (!vm.HasConfig)
+            if (!vm.HasConfig || vm.Guest != null)
                 return tips;
 
             string controller = DiskController(vm);

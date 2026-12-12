@@ -7,11 +7,14 @@ namespace Pomona.Services
 {
     public sealed record VmSettings(
         int Cpus, int MemoryMiB, string Graphics, string Resolution, bool Audio, bool Network,
-        int Displays = 1, int SshPort = 0, bool Lan = false)
+        int Displays = 1, int SshPort = 0, bool Lan = false,
+        bool Borderless = false, int StopTimeout = 90)
     {
         public static VmSettings From(VirtualMachine vm) => new(
             vm.CPUs, vm.MemoryMiB, vm.Graphics, vm.Resolution, vm.AudioEnabled, vm.NetworkEnabled,
-            Value(vm, "display.count", 1), Value(vm, "network.ssh_port", 0), MachineLan.Enabled(vm));
+            Value(vm, "display.count", 1), Value(vm, "network.ssh_port", 0), MachineLan.Enabled(vm),
+            vm.Settings.GetValueOrDefault("display.borderless") == "true",
+            Value(vm, ".stop_timeout_secs", 90));
 
         private static int Value(VirtualMachine vm, string key, int fallback) =>
             int.TryParse(vm.Settings.GetValueOrDefault(key), out int value) ? value : fallback;
@@ -50,6 +53,12 @@ namespace Pomona.Services
             if (wanted.SshPort != current.SshPort)
                 arguments.AddRange(new[] { "--ssh-port", Number(wanted.SshPort) });
 
+            if (wanted.Borderless != current.Borderless)
+                arguments.AddRange(new[] { "--borderless", Flag(wanted.Borderless) });
+
+            if (wanted.StopTimeout != current.StopTimeout)
+                arguments.AddRange(new[] { "--stop-timeout", Number(wanted.StopTimeout) });
+
             // "=" biçimi: değer "-" ile başlasa da seçenek sanılmaz.
             if (extraArgs != null)
                 arguments.Add("--extra-args=" + extraArgs);
@@ -59,6 +68,8 @@ namespace Pomona.Services
 
         public static string[] DiskController(string name, string controller) =>
             new[] { "set", name, "--disk-controller", controller };
+
+        public static string[] UpdateOpenCore(string name) => new[] { "update-opencore", name };
 
         public static string[] Gpu(string name, string gpu) => new[] { "set", name, "--gpu", gpu };
 

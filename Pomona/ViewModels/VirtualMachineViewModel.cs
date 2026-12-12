@@ -30,7 +30,13 @@ namespace Pomona.ViewModels
         public string AudioDisplay => Toggle(Model.AudioEnabled);
         public string NetworkDisplay => Toggle(Model.NetworkEnabled);
         public string? LoadError => Model.LoadError;
-        public string SystemDisplay => Model.MacVersion ?? "macOS";
+        public bool IsGuest => Model.Guest != null;
+        public string SystemDisplay => Model.Guest switch
+        {
+            GuestOs.Linux => "Linux",
+            GuestOs.Windows => "Windows",
+            _ => Model.MacVersion ?? "macOS"
+        };
         public bool HasInstaller => Model.Installer.Length > 0;
 
         /// <summary>Pomona ile alınan son yedek.</summary>
@@ -51,6 +57,11 @@ namespace Pomona.ViewModels
         {
             get
             {
+                if (Model.Guest != null)
+                {
+                    return L.T("1. Makineyi başlatın; ISO'dan kurulum ekranı açılır.\n2. Sistemi sanal diske kurun; bilgisayarınızdaki dosyalara dokunulmaz.\n3. Kurulum bitip masaüstü açıldığında aşağıdaki düğmeyle ISO'yu çıkarın.");
+                }
+
                 bool offline = Model.Installer.Contains("offline-installer", System.StringComparison.OrdinalIgnoreCase);
 
                 return L.T("1. Makineyi başlatın; macOS Kurtarma ekranı açılır ve önce dil sorar.\n2. Disk İzlencesi'nde sanal makinenin en büyük diskini (QEMU HARDDISK veya QEMU NVMe) APFS olarak silip Disk İzlencesi'ni kapatın. Bilgisayarınızdaki dosyalara dokunulmaz.\n") +

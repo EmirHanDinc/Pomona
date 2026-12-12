@@ -54,6 +54,8 @@ namespace Pomona.ViewModels
         private bool network;
         private int displays = 1;
         private bool lan;
+        private bool borderless;
+        private string stopTimeout = "90";
         private string sshPort = "";
 
         private string cloneName = "";
@@ -95,7 +97,8 @@ namespace Pomona.ViewModels
             this.rescan = rescan;
             InitializePerformance(options);
 
-            SaveCommand = Command(SaveAsync, () => CanModify && WantedSshPort != null);
+            SaveCommand = Command(SaveAsync, () => CanModify && WantedSshPort != null && WantedStopTimeout != null);
+            UpdateOpenCoreCommand = Command(UpdateOpenCoreAsync, () => CanModify);
             EjectCommand = Command(EjectAsync, () => IsManaged && HasInstaller);
             InsertCommand = Command(InsertAsync, () => IsManaged);
             BackupCommand = Command(BackupAsync, () => CanModify);
@@ -170,6 +173,7 @@ namespace Pomona.ViewModels
         public RelayCommand ApplySnapshotCommand { get; }
         public RelayCommand DeleteSnapshotCommand { get; }
         public RelayCommand CheckDiskCommand { get; }
+        public RelayCommand UpdateOpenCoreCommand { get; }
         public RelayCommand GrowDiskCommand { get; }
         public RelayCommand UnregisterCommand { get; }
         public RelayCommand DeleteCommand { get; }
@@ -185,6 +189,9 @@ namespace Pomona.ViewModels
         public string? BackupReminder => machine?.BackupReminder;
 
         // DURUM
+
+        public bool IsGuest => machine?.IsGuest == true;
+        public bool IsMac => !IsGuest;
 
         private bool IsManaged =>
             !IsRunning && machine is { ReimsName: not null, IsBusy: false } &&
@@ -225,6 +232,12 @@ namespace Pomona.ViewModels
         public IReadOnlyList<int> DisplayChoices { get; } = new[] { 1, 2, 3, 4 };
         public int Displays { get => displays; set => Set(ref displays, value); }
         public string SshPort { get => sshPort; set => Change(ref sshPort, value); }
+        public bool Borderless { get => borderless; set => Set(ref borderless, value); }
+        public string StopTimeout { get => stopTimeout; set => Change(ref stopTimeout, value); }
+
+        // 0: kapanana kadar bekler; yalnızca zorla durdurma kapatır.
+        private int? WantedStopTimeout =>
+            int.TryParse(StopTimeout.Trim(), out int seconds) && seconds is >= 0 and <= 3600 ? seconds : null;
 
         // Boş veya 0: yönlendirme yok.
         private int? WantedSshPort =>
@@ -365,6 +378,8 @@ namespace Pomona.ViewModels
             if (!sameFolder || changedOutside)
                 LoadSettings();
 
+            OnPropertyChanged(nameof(IsGuest));
+            OnPropertyChanged(nameof(IsMac));
             OnPropertyChanged(nameof(InstallerText));
             OnPropertyChanged(nameof(BackupReminder));
             RefreshPerformance();
@@ -404,6 +419,8 @@ namespace Pomona.ViewModels
             Displays = loaded.Displays;
             Lan = loaded.Lan;
             SshPort = loaded.SshPort > 0 ? loaded.SshPort.ToString() : "";
+            Borderless = loaded.Borderless;
+            StopTimeout = loaded.StopTimeout.ToString();
             OnPropertyChanged(nameof(InstallerText));
         }
 
@@ -415,7 +432,7 @@ namespace Pomona.ViewModels
             // VMware SVGA tek ekranlıdır; ekran sayısı o zaman değiştirilmez.
             var wanted = new VmSettings(Cpus, MemoryMiB, Graphics, Resolution, Audio, Network,
                 Graphics == "vmware-svga" ? VmSettings.From(target.Model).Displays : Displays,
-                WantedSshPort!.Value, Lan);
+                WantedSshPort!.Value, Lan, Borderless, WantedStopTimeout!.Value);
             VmSettings current = VmSettings.From(target.Model);
 
             string? extraArgs = wanted.Lan == current.Lan ? null : MachineLan.Quote(MachineLan.Arguments(
@@ -437,6 +454,17 @@ namespace Pomona.ViewModels
             await ReimsAsync(target, L.T("Ayarlar kaydediliyor…"), true,
                 name => ManageCommands.Set(name, current, wanted, extraArgs)!,
                 L.T("Ayarlar kaydedildi; sonraki başlatmada geçerli olur."));
+        }
+
+        private async Task UpdateOpenCoreAsync()
+        {
+            VirtualMachineViewModel target = machine!;
+
+            if (!confirm(L.F("\"{0}\" makinesinin OpenCore imajı yenilensin mi?\n\nAynı Mac kimliği korunur; sanal disk dokunulmaz. Yalnızca küçük OpenCore imajı yeniden yapılır. Kendi hazırladığınız bir imaj varsa bunu yapmayın.", target.Name)))
+                return;
+
+            await ReimsAsync(target, L.T("OpenCore yenileniyor…"), true,
+                ManageCommands.UpdateOpenCore, L.T("OpenCore imajı yenilendi."));
         }
 
         private async Task EjectAsync()

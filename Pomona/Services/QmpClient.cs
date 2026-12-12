@@ -86,7 +86,7 @@ namespace Pomona.Services
             IntPtr process, int informationClass, IntPtr buffer, int length, out int needed);
 
         // Yalnızca okur; süreç yoksa veya erişilemiyorsa null.
-        private static string? CommandLine(int pid)
+        public static string? CommandLine(int pid)
         {
             try
             {

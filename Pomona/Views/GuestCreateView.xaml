@@ -1,0 +1,126 @@
+<UserControl x:Class="Pomona.Views.GuestCreateView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="clr-namespace:Pomona.Services"
+             Focusable="False">
+    <!-- DataContext: GuestCreateViewModel -->
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Label}">
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,14,14"/>
+        </Style>
+
+        <Style x:Key="Message" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
+            <TextBlock Text="{s:T 'Linux ve Windows'}" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="{s:T 'Kendi ISO\'nuzdan Linux veya Windows sanal makinesi oluşturun. Mevcut makinelere dokunulmaz.'}"
+                       Style="{StaticResource PageSubtitle}"/>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+                <StackPanel IsEnabled="{Binding IsEditable}">
+                    <Border Style="{StaticResource PanelBorder}" Padding="20,20,10,16" Margin="0,0,0,13">
+                        <StackPanel>
+                            <TextBlock Text="{s:T 'İŞLETİM SİSTEMİ'}" Style="{StaticResource SectionLabel}" Margin="0,0,0,12"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <RadioButton GroupName="GuestOs" Content="Linux" IsChecked="{Binding IsLinux}" Margin="0,0,24,0"/>
+                                <RadioButton GroupName="GuestOs" Content="Windows" IsChecked="{Binding IsWindows}"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{s:T 'Kurulum ISO\'su'}" Style="{StaticResource FieldLabel}"/>
+                            <DockPanel Margin="0,0,10,8">
+                                <Button DockPanel.Dock="Right" Content="{s:T 'Gözat…'}" Margin="8,0,0,0"
+                                        Command="{Binding BrowseCommand}"/>
+                                <TextBox Text="{Binding IsoPath, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="{Binding IsoPath}"/>
+                            </DockPanel>
+                            <StackPanel Visibility="{Binding CanDownload, Converter={StaticResource Visible}}" Margin="0,0,10,8">
+                                <TextBlock Text="{s:T 'Otomatik indir'}" Style="{StaticResource FieldLabel}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="{s:T 'İptal'}" Margin="8,0,0,0"
+                                            Command="{Binding CancelDownloadCommand}"/>
+                                    <Button DockPanel.Dock="Right" Content="{s:T 'Bul ve İndir'}" Margin="8,0,0,0"
+                                            Command="{Binding FindIsoCommand}"/>
+                                    <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
+                                              DisplayMemberPath="Title"/>
+                                </DockPanel>
+                                <ProgressBar Height="3" Margin="0,8,0,0" BorderThickness="0" Maximum="100"
+                                             Value="{Binding DownloadPercent, Mode=OneWay}"
+                                             Visibility="{Binding IsDownloading, Converter={StaticResource Visible}}"/>
+                                <TextBlock Text="{Binding DownloadStatus}" Style="{StaticResource Message}" Margin="0,6,0,0"
+                                           Foreground="{DynamicResource Neutral}"/>
+                            </StackPanel>
+                            <Button Content="{Binding DownloadText}" Command="{Binding DownloadPageCommand}"
+                                    HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                            <TextBlock Text="{Binding Guide}" Style="{StaticResource Label}" TextWrapping="Wrap"
+                                       Margin="0,0,10,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource PanelBorder}" Padding="20,20,6,6" Margin="0,0,0,13">
+                        <StackPanel>
+                            <TextBlock Text="{s:T 'GENEL VE DONANIM'}" Style="{StaticResource SectionLabel}" Margin="0,0,0,14"/>
+                            <UniformGrid Columns="2">
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="{s:T 'Makine adı'}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="64"/>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="{s:T 'İşlemci (vCPU)'}" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox ItemsSource="{Binding CpuChoices}" SelectedItem="{Binding Cpus}"/>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="{s:T 'Bellek (GB)'}" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox ItemsSource="{Binding MemoryChoices}" SelectedItem="{Binding MemoryGiB}"/>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="{s:T 'Disk boyutu (GB)'}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox Text="{Binding DiskSizeText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="{s:T 'Aygıtlar'}" Style="{StaticResource FieldLabel}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                        <CheckBox Content="{s:T 'Ağ'}" IsChecked="{Binding Network}" Margin="0,0,22,0"/>
+                                        <CheckBox Content="{s:T 'Ses'}" IsChecked="{Binding Audio}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </UniformGrid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <TextBlock Text="{Binding ValidationMessage, TargetNullValue=''}"
+                           Style="{StaticResource Message}" Foreground="{DynamicResource Neutral}"/>
+                <TextBlock Text="{Binding Advice, TargetNullValue=''}"
+                           Style="{StaticResource Message}" Foreground="{DynamicResource Warning}"/>
+                <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,0,0,12">
+                    <Run Text="{s:T 'Klasör:'}"/>
+                    <Run Text="{Binding TargetFolder, Mode=OneWay}"/>
+                </TextBlock>
+
+                <Button Content="{s:T '＋  Makineyi Oluştur'}" Style="{StaticResource PrimaryButton}"
+                        HorizontalAlignment="Left" Command="{Binding CreateCommand}"/>
+                <TextBlock Text="{Binding Status}" Style="{StaticResource Message}" Margin="0,12,0,0"
+                           Foreground="{DynamicResource Neutral}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

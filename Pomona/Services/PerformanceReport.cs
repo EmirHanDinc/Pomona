@@ -219,7 +219,7 @@ namespace Pomona.Services
             var changes = new List<PerfChange>();
 
             // Ayarlar ölçümden sonra değiştiyse o ölçüm artık yol göstermez.
-            if (!vm.HasConfig || vm.CPUs != report.Cpus || vm.MemoryMiB != report.MemoryMiB)
+            if (!vm.HasConfig || vm.Guest != null || vm.CPUs != report.Cpus || vm.MemoryMiB != report.MemoryMiB)
                 return changes;
 
             int cpus = HostAdvisor.SuggestCpus(host);

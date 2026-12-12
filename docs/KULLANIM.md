@@ -98,3 +98,22 @@ Makinelerin yalnızca birbirini görmesi için, her makinede (makine durmuşken)
 Bu ağda adres dağıtan bir sunucu yoktur: macOS kendine `169.254.x.x` adresi verir. Dosya paylaşımı için macOS'te Sistem Ayarları > Genel > Paylaşma > **Dosya Paylaşımı**'nı açın; diğer makine Finder'da **Ağ** altında veya `bilgisayar-adı.local` ile bulunur.
 
 Bağlantıyı Pomona taşır: Pomona kapanırsa makineler birbirini görmez, yeniden açınca kendiliğinden bağlanır. Trafik `127.0.0.1` dışına çıkmaz. Başka fiziksel bilgisayarlar bu ağa katılamaz.
+
+## Pencere, kapatma süresi ve OpenCore
+
+Ayrıntılar > Yönetim bölümünde:
+
+- **Kenarlıksız tam ekran pencere**: makine penceresi başlıksız açılıp ekranı doldurur.
+- **Kapatma bekleme süresi**: Durdur dediğinizde macOS'in kapanması için beklenen saniye. Dolunca makine zorla kapatılır; 0 yazarsanız yalnızca Zorla Kapat kapatır.
+- **OpenCore'u Yenile**: makine kapalıyken OpenCore imajını yeniden yapar. Mac kimliği ve sanal disk değişmez. Kendi hazırladığınız bir imajınız varsa kullanmayın.
+
+## Linux ve Windows makineleri
+
+Sol menüdeki **Linux ve Windows** sayfasından kendi ISO'nuzla makine oluşturabilirsiniz.
+
+- Makine, Pomona'nın kendi klasöründe (`%LOCALAPPDATA%\Pomona\guests`) yapılır; macOS makinelerinize dokunulmaz.
+- Linux virtio, Windows ise NVMe, e1000e ve standart VGA kullanır; ek sürücü gerekmez. Ekran yazılımla çizilir, 3B hızlandırma yoktur.
+- ISO'yu elle seçebilir ya da **Otomatik indir** bölümünden listeden seçip **Bul ve İndir**'e basabilirsiniz. Pomona en güncel sürümü kaynağın kendi listesinden bulur, dosya adını ve boyutu gösterip sizden onay ister, `%LOCALAPPDATA%\Pomona\isos` klasörüne indirir. Linux ISO'ları yayımlanan SHA-256 özetiyle doğrulanır; uyuşmazsa dosya silinir. Windows 10/11 için Microsoft'un 90 günlük değerlendirme sürümü indirilir (Microsoft özet yayımlamadığı için yalnızca boyut doğrulanır; değerlendirme koşulları geçerlidir). Daha önce indirilip doğrulanan ISO yeniden indirilmez.
+- Kurulum bitince Yönetim bölümünden ISO'yu çıkarın.
+- Windows 11 TPM ister; Pomona'da sanal TPM yoktur. Kurulum ekranındaki uyarıda Shift+F10 ile regedit açıp `HKEY_LOCAL_MACHINE\SYSTEM\Setup\LabConfig` altına `BypassTPMCheck`, `BypassSecureBootCheck`, `BypassRAMCheck` (DWORD, 1) ekleyin. Windows 10 doğrudan kurulur.
+- Bu makinelerde yedek, klon, anlık görüntü dışı macOS'e özgü ayarlar (ekran sayısı, OpenCore, SSH vb.) yoktur; Duraklat, Durdur ve silme çalışır.

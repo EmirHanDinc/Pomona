@@ -15,12 +15,18 @@ namespace Pomona.ViewModels
         Machines,
         Details,
         Create,
+        Guest,
         Settings,
         Logs,
         System
     }
 
     /// <summary>Yeni Makine ekranının dış bağımlılıkları.</summary>
+    /// <summary>Linux ve Windows makineleri: çalıştırıcı, ISO seçici ve bağlantı açıcı.</summary>
+    public sealed record GuestOptions(
+        GuestRunner Runner, Func<string?> PickIso, Action<string> OpenLink,
+        System.Net.Http.HttpClient? Http = null);
+
     public sealed record CreateOptions(
         string VmDirectory,
         IReadOnlyList<string> InstallerDirectories,
@@ -84,7 +90,8 @@ namespace Pomona.ViewModels
             Func<int, Task<string?>>? checkWindow = null,
             ReportOptions? report = null,
             UpdateViewModel? updates = null,
-            MacVersions? versions = null)
+            MacVersions? versions = null,
+            GuestOptions? guests = null)
         {
             this.log = log ??= new AppLog();
             this.checkWindow = checkWindow;
@@ -150,6 +157,14 @@ namespace Pomona.ViewModels
             this.versions = versions ??= new MacVersions();
 
             Create.Started = () => CurrentPage = Page.Machines;
+
+            if (guests != null)
+            {
+                Guests = new GuestCreateViewModel(
+                    guests.Runner, create.ReadHost(create.VmDirectory), guests.PickIso, guests.OpenLink,
+                    showWarning, KnownNames, MachineCreatedAsync, guests.Http, confirm);
+                Guests.Created = () => CurrentPage = Page.Machines;
+            }
 
             Create.Created = (folder, version) =>
             {
@@ -219,6 +234,7 @@ namespace Pomona.ViewModels
 
         public ObservableCollection<VirtualMachineViewModel> Machines { get; } = new();
         public CreateMachineViewModel Create { get; }
+        public GuestCreateViewModel? Guests { get; }
         public DetailsViewModel Details { get; }
         public ManageViewModel Manage { get; }
         public SettingsViewModel Settings { get; }
@@ -381,7 +397,7 @@ namespace Pomona.ViewModels
                     rescanRequested = false;
                     ScanStatus = L.T("Taranıyor…");
 
-                    string[] snapshot = locations.Locations.ToArray();
+                    string[] snapshot = locations.Locations.Append(GuestStore.Root).ToArray();
                     ScanResult result = await Task.Run(() => scanner.Scan(snapshot));
 
                     Show(result);
@@ -441,7 +457,7 @@ namespace Pomona.ViewModels
             if (monitor == null || lastStatus is not { Error: null })
                 return;
 
-            foreach (VirtualMachineViewModel machine in Machines.ToArray())
+            foreach (VirtualMachineViewModel machine in Machines.Where(m => !m.IsGuest).ToArray())
             {
                 if (machine.State == VmState.Running && machine.Pid is int pid)
                 {
@@ -612,7 +628,7 @@ namespace Pomona.ViewModels
             {
                 foreach (VirtualMachineViewModel machine in Machines.ToList())
                 {
-                    if (machine.State != VmState.Stopped || machine.IsBusy || machine.ReimsName == null ||
+                    if (machine.State != VmState.Stopped || machine.IsBusy || machine.ReimsName == null || machine.IsGuest ||
                         backupFailed.Contains(machine.FolderPath) ||
                         Manage.Backups.For(machine.FolderPath) is DateTime last && now - last < TimeSpan.FromDays(days))
                     {

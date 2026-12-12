@@ -98,7 +98,7 @@ namespace Pomona.Services
             if (IsBackupFolder(folder))
                 return false;
 
-            if (File.Exists(Path.Combine(folder, "vm.toml")))
+            if (File.Exists(Path.Combine(folder, "vm.toml")) || GuestStore.IsGuestFolder(folder))
                 return true;
 
             return Directory

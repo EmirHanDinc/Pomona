@@ -60,6 +60,7 @@
                                      Style="{StaticResource SegmentTab}"/>
                         <RadioButton x:Name="PerformanceTab" GroupName="DetailTabs" Content="{s:T 'Performans'}"
                                      IsChecked="{Binding DataContext.Manage.ShowPerformanceTab, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=TwoWay}"
+                                     Visibility="{Binding DataContext.Manage.IsMac, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Visible}}"
                                      Style="{StaticResource SegmentTab}"/>
                     </StackPanel>
                 </Border>

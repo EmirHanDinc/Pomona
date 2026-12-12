@@ -1,5 +1,16 @@
 # Sürüm notları
 
+## 0.11.0
+
+- Linux ve Windows makineleri: kendi ISO'nuzdan kurulan, WHPX ile hızlandırılan makineler ("Linux ve Windows" sayfası). Disk ve ağ için ek sürücü gerekmez; macOS makinelerine dokunulmaz.
+- ISO'yu otomatik bul ve indir: Ubuntu, Debian, Alpine ve Windows 10/11 (Microsoft'un 90 günlük değerlendirme sürümü). Güncel sürüm kaynağın kendi listesinden bulunur, boyut gösterilip onay alınır, Linux ISO'ları SHA-256 ile doğrulanır.
+
+- Kenarlıksız tam ekran pencere seçeneği.
+- Kapatma bekleme süresi ayarı (0: makine kendisi kapanana kadar bekler).
+- OpenCore'u Yenile düğmesi: Mac kimliği ve disk değişmeden OpenCore imajı yeniden yapılır.
+
+*English: Linux and Windows machines from your own ISO, borderless windows, shutdown wait time and an Update OpenCore button. ISOs can be found and downloaded automatically (Ubuntu, Debian, Alpine, Windows evaluation editions).*
+
 ## 0.10.0
 
 - Makineler arası ağ: bu bilgisayardaki makineler, dışarıya açılmadan birbirini görebilir. İnternet kapalıyken de çalışır.

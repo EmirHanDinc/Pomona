@@ -33,6 +33,9 @@ namespace Pomona.Models
         /// <summary>Takılı kurulum imajının yolu; yoksa boş.</summary>
         public string Installer => Settings.GetValueOrDefault("q35.installer", "");
 
+        /// <summary>Linux veya Windows makinesiyse işletim sistemi; macOS için null.</summary>
+        public Pomona.Services.GuestOs? Guest { get; set; }
+
         /// <summary>Biliniyorsa "macOS Tahoe" gibi.</summary>
         public string? MacVersion { get; set; }
 
@@ -62,6 +65,23 @@ namespace Pomona.Models
                 FolderPath = folder,
                 Name = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder))
             };
+
+            if (Pomona.Services.GuestStore.Read(folder) is Pomona.Services.GuestConfig guest)
+            {
+                vm.Name = guest.Name;
+                vm.Guest = guest.Os;
+                vm.Profile = "q35-x86_64";
+                vm.CPUs = guest.Cpus;
+                vm.MemoryMiB = guest.MemoryMiB;
+                vm.Disk = "disk.qcow2";
+                vm.Graphics = "VGA";
+                vm.AudioEnabled = guest.Audio;
+                vm.NetworkEnabled = guest.Network;
+                vm.HasConfig = true;
+                vm.Settings["q35.installer"] = guest.Iso;
+                vm.DiskFileBytes = TryGetFileSize(folder, vm.Disk);
+                return vm;
+            }
 
             string configPath = Path.Combine(folder, "vm.toml");
 

@@ -36,6 +36,7 @@
 | 🖥️ **Donanım uyumluluğu** | İşlemci, bellek, disk, ekran kartı ve sanallaştırma desteği; size uygun ayar önerisi. |
 | 🗂️ **Anlık görüntü ve yedek** | Anlık görüntü alma, yedekleme, geri yükleme ve klonlama. |
 | 💽 **Disk ve imajlar** | Sanal diski büyütme; indirilen macOS imajlarını görüp silme. |
+| 🐧 **Linux ve Windows** | Kendi ISO'nuzdan (ya da otomatik indirilen Ubuntu, Debian, Alpine, Windows deneme ISO'sundan) WHPX hızlandırmalı makine. |
 | 🔔 **Bildirim alanı** | Pencereyi açmadan başlatıp kapatma; makine kapanınca bildirim. |
 | ⏸️ **Duraklat ve kısayol** | Çalışan makineyi dondurup sürdürme; makineyi masaüstünden doğrudan başlatma. |
 | 🕒 **Otomatik yedek** | Her gün, haftada veya ayda bir; durmuş makineler yedeklenir. |

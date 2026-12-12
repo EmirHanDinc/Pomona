@@ -44,6 +44,7 @@ namespace Pomona
             ScanLocationStore locations = ScanLocationStore.CreateDefault();
 
             var reims = new ReimsCtlClient(components.ReimsCtl);
+            var guestRunner = new GuestRunner(components.QemuSystem, components.QemuImg);
             log ??= new AppLog();
 
             var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
@@ -71,7 +72,7 @@ namespace Pomona
             viewModel = new MainViewModel(
                 locations,
                 new VmScanner(),
-                reims,
+                new GuestAwareBackend(reims, guestRunner),
                 () => PickFolder(L.T("Sanal makinelerin bulunduğu klasörü seç")),
                 ShowWarning,
                 Confirm,
@@ -106,7 +107,8 @@ namespace Pomona
                     () => HostProbe.ReadAsync(vmDirectory, reims.DoctorAsync),
                     ShowInformation),
                 updates,
-                new MacVersions(AppPaths.MacVersionsFile));
+                new MacVersions(AppPaths.MacVersionsFile),
+                new GuestOptions(guestRunner, PickIso, url => OpenPage(new Uri(url)), http));
 
             viewModel.SystemCheck = new SystemCheckViewModel(new SystemCheckOptions(
                 () => ComponentLocator.CreateDefault().Find(store.Current),
@@ -464,7 +466,18 @@ namespace Pomona
             var dialog = new OpenFileDialog
             {
                 Title = L.T("macOS installer dosyasını seç"),
-                Filter = L.T("Installer imajı (*.img;*.dmg)|*.img;*.dmg")
+                Filter = L.T("Installer imajı (*.img;*.dmg;*.iso)|*.img;*.dmg;*.iso")
+            };
+
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        }
+
+        private string? PickIso()
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = L.T("Kurulum ISO'sunu seç"),
+                Filter = L.T("ISO imajı (*.iso)|*.iso")
             };
 
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;

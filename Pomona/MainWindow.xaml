@@ -107,6 +107,10 @@
                                  Command="{Binding NavigateCommand}"
                                  CommandParameter="{x:Static vm:Page.Create}"/>
                     <Border Height="1" Background="{DynamicResource SidebarLine}" Margin="8,14"/>
+                    <RadioButton Style="{StaticResource NavItem}" Tag="&#xE7F8;" Content="{s:T 'Linux ve Windows'}"
+                                 IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Guest}}"
+                                 Command="{Binding NavigateCommand}"
+                                 CommandParameter="{x:Static vm:Page.Guest}"/>
                     <RadioButton Style="{StaticResource NavItem}" Tag="&#xE950;" Content="{s:T 'Bu Bilgisayar'}"
                                  IsChecked="{Binding CurrentPage, Mode=OneWay, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.System}}"
                                  Command="{Binding NavigateCommand}"
@@ -184,6 +188,12 @@
             <Grid Style="{StaticResource PageRoot}"
                   Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Create}}">
                 <views:CreateView DataContext="{Binding Create}"/>
+            </Grid>
+
+            <!-- LINUX / WINDOWS -->
+            <Grid Style="{StaticResource PageRoot}"
+                  Visibility="{Binding CurrentPage, Converter={StaticResource PageConverter}, ConverterParameter={x:Static vm:Page.Guest}}">
+                <views:GuestCreateView DataContext="{Binding Guests}"/>
             </Grid>
 
             <!-- AYARLAR -->

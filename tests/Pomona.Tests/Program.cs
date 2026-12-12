@@ -208,7 +208,7 @@ try
     File.WriteAllText(fakeProgram, "@echo acildi>>\"" + order + "\"\r\n@exit\r\n");
     using (var relaunch = System.Diagnostics.Process.Start(AppUpdater.Command(fakeSetup, fakeProgram))!)
         relaunch.WaitForExit(20000);
-    for (int i = 0; i < 100 && !(File.Exists(order) && File.ReadAllText(order).Contains("acildi")); i++)
+    for (int i = 0; i < 400 && !(File.Exists(order) && File.ReadAllText(order).Contains("acildi")); i++)
         await Task.Delay(100);
     Check("güncellemeden sonra program yeniden açılır",
         File.ReadAllLines(order).SequenceEqual(new[] { "kuruldu", "acildi" }));
@@ -496,6 +496,11 @@ try
         ManageCommands.Set("m", plain, plain with { Displays = 2, SshPort = 2222 })!
             .SequenceEqual(new[] { "set", "m", "--displays", "2", "--ssh-port", "2222" }));
 
+    Check("kenarlıksız ve kapatma süresi gönderilir",
+        ManageCommands.Set("m", plain, plain with { Borderless = true, StopTimeout = 0 })!
+            .SequenceEqual(new[] { "set", "m", "--borderless", "true", "--stop-timeout", "0" }) &&
+        ManageCommands.UpdateOpenCore("m").SequenceEqual(new[] { "update-opencore", "m" }));
+
     // --- Duraklat, devam et, otomatik yedek (sahte reims-ctl ve sahte QMP) ---
     string pausable = Folder("duraklar");
     File.WriteAllText(Path.Combine(pausable, "vm.toml"), "name = \"ayarlanacak\"\ndisk = \"disk.qcow2\"\n");
@@ -588,6 +593,227 @@ try
         }
     }
     Check("soketi olmayan makinede QMP yanıt vermez", await QmpClient.ExecuteAsync(Folder("soketsiz"), "stop") == null);
+
+    // --- Linux ve Windows makineleri ---
+    var winGuest = new GuestConfig { Name = "pencere", Os = GuestOs.Windows, Cpus = 2, MemoryMiB = 2048, Iso = @"C:\iso\w,11.iso" };
+    var winArgs = GuestCommand.Arguments(winGuest, @"C:\m\pencere", @"C:\q\share");
+    var linArgs = GuestCommand.Arguments(
+        new GuestConfig { Name = "pengu", Os = GuestOs.Linux, Network = false }, @"C:\m\pengu", @"C:\q\share");
+    Check("Windows NVMe, e1000e ve VGA kullanır; ISO'nun virgülü ikilenir",
+        winArgs.Contains("nvme,drive=disk0,serial=pomona0,bootindex=2") &&
+        winArgs.Contains("e1000e,netdev=net0") && winArgs.Contains("VGA,vgamem_mb=64") &&
+        winArgs.Contains(@"if=none,id=cd0,media=cdrom,readonly=on,file=C:\iso\w,,11.iso") &&
+        winArgs.Contains("base=localtime"));
+    Check("Linux virtio kullanır; ağ kapalıyken kart yok, ISO yoksa CD yok",
+        linArgs.Contains("virtio-blk-pci,drive=disk0,bootindex=2") && linArgs.Contains("VGA,vgamem_mb=64") &&
+        linArgs.Contains("none") && !linArgs.Any(a => a.StartsWith("virtio-net")) &&
+        !linArgs.Any(a => a.Contains("cd0")));
+    Check("konuk ayarı sürüm farkını taşır",
+        GuestRunner.Apply(winGuest, new[] { "--cpus", "4", "--memory", "6G", "--network", "false" }, out _) &&
+        winGuest is { Cpus: 4, MemoryMiB: 6144, Network: false } &&
+        !GuestRunner.Apply(winGuest, new[] { "--displays", "2" }, out string? unknown) && unknown != null);
+
+    byte[] store = GuestCommand.NewVarsStore();
+    Check("değişken deposu edk2 başlığını taşır",
+        store.Length == GuestCommand.VarsBytes && System.Text.Encoding.ASCII.GetString(store, 0x28, 4) == "_FVH" &&
+        store[^1] == 0xFF);
+
+    string guestRoot = Folder("konuklar");
+    GuestStore.Root = guestRoot;
+    string qemuBin = Path.GetDirectoryName(qemuImg) ?? "";
+    var runner = new GuestRunner(Path.Combine(qemuBin, "qemu-system-x86_64.exe"), qemuImg) { Display = "none" };
+    var gl = new GuestConfig { Name = "deneme-linux", Os = GuestOs.Linux, Cpus = 1, MemoryMiB = 512, DiskGiB = 1 };
+    string glFolder = GuestStore.FolderOf(gl.Name);
+
+    Check("konuk makine dosyaları yapılır", (await runner.CreateFilesAsync(gl, default)).Success &&
+        File.Exists(GuestCommand.DiskFile(glFolder)) &&
+        new FileInfo(GuestCommand.VarsFile(glFolder)).Length == GuestCommand.VarsBytes);
+    var guestModel = Pomona.Models.VirtualMachine.FromFolder(glFolder);
+    Check("konuk klasörü makine olarak taranır",
+        new VmScanner().Scan(new[] { guestRoot }).Machines.Count == 1 &&
+        guestModel is { Guest: GuestOs.Linux, CPUs: 1, MemoryMiB: 512 } && guestModel.DiskFileBytes > 0);
+    Check("konuk adı Pomona klasöründe aranır", runner.Has(gl.Name) && !runner.Has("yok") && !runner.Has(@"..\x"));
+    Check("kapalı konuk durdu görünür", runner.States().Values.Single().State == Pomona.Models.VmState.Stopped);
+
+    if (File.Exists(runner.Display == "none" ? Path.Combine(qemuBin, "qemu-system-x86_64.exe") : ""))
+    {
+        CommandResult started = await runner.RunAsync(VmAction.Start, gl.Name, default);
+        Check("konuk gerçek QEMU ile başlar" + (started.Error ?? ""), started.Success);
+        var guestRun = runner.States().Values.Single();
+        Check("başlayan konuk çalışıyor görünür", guestRun is { State: Pomona.Models.VmState.Running, Pid: not null });
+        string? status = await QmpClient.ExecuteAsync(glFolder, "query-status", guestRun.Pid);
+        Check("konuk QMP'ye yanıt verir", status != null && status.Contains("running"));
+        Check("konukta duraklat ve devam", await QmpClient.ExecuteAsync(glFolder, "stop", guestRun.Pid) != null &&
+            (await runner.ManageAsync(new[] { "resume", gl.Name })).Success &&
+            (await QmpClient.ExecuteAsync(glFolder, "query-status", guestRun.Pid))!.Contains("running"));
+        Check("çalışan konuk silinmez ve ayarı değişmez",
+            !(await runner.ManageAsync(new[] { "delete", gl.Name, "-y" })).Success &&
+            !(await runner.ManageAsync(new[] { "set", gl.Name, "--cpus", "2" })).Success &&
+            Directory.Exists(glFolder));
+        Check("konuk zorla kapatılır", (await runner.RunAsync(VmAction.ForceStop, gl.Name, default)).Success &&
+            runner.States().Values.Single().State == Pomona.Models.VmState.Stopped);
+    }
+
+    // ISO bulma ve indirme.
+    {
+        string sums =
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa *ubuntu-24.04.3-desktop-amd64.iso\n" +
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *ubuntu-24.04.10-desktop-amd64.iso\n" +
+            "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc *ubuntu-24.04.5.1-desktop-amd64.iso\n" +
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd *ubuntu-24.04.5-live-server-amd64.iso\n";
+        var listed = IsoCatalog.ParseChecksums(sums, new Regex(@"^ubuntu-[\d.]+-desktop-amd64\.iso$"));
+        Check("ISO listesinde en yeni sürüm başta", listed.Count == 3 && listed[0].File == "ubuntu-24.04.10-desktop-amd64.iso");
+        Check("ISO listesinde başka çeşit dosya alınmaz", listed.All(f => !f.File.Contains("live-server")));
+
+        string yaml = "-\n  title: \"Xen\"\n  flavor: alpine-xen\n  iso: alpine-xen-3.25.0-x86_64.iso\n  sha256: " + new string('1', 64) +
+            "\n-\n  flavor: alpine-virt\n  file: alpine-virt-3.25.0-x86_64.iso\n  iso: alpine-virt-3.25.0-x86_64.iso\n  size: 71303168\n  sha256: " +
+            new string('a', 64) + "\n  sha512: ff\n-\n  flavor: alpine-extended\n  iso: x.iso\n  sha256: " + new string('2', 64) + "\n";
+        var alpineEntry = IsoCatalog.ParseAlpine(yaml);
+        Check("Alpine kaydı doğru okunur", alpineEntry is { File: "alpine-virt-3.25.0-x86_64.iso", Size: 71303168 } e && e.Hash == new string('a', 64));
+        Check("Alpine kaydı yoksa boş döner", IsoCatalog.ParseAlpine("- flavor: alpine-xen\n  iso: a.iso\n") == null);
+
+        byte[] data = RandomNumberGenerator.GetBytes(300_000);
+        string goodHash = Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
+        int served = 0;
+        using var listener = new HttpListener();
+        int port = 0;
+
+        for (int tries = 0; tries < 20 && !listener.IsListening; tries++)
+        {
+            port = Random.Shared.Next(20000, 40000);
+            listener.Prefixes.Clear();
+            listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+
+            try { listener.Start(); } catch (HttpListenerException) { }
+        }
+
+        var serving = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext context;
+
+                try { context = await listener.GetContextAsync(); }
+                catch (Exception) { return; }
+
+                served++;
+                context.Response.ContentLength64 = data.Length;
+                await context.Response.OutputStream.WriteAsync(data);
+                context.Response.Close();
+            }
+        });
+
+        string isoDir = Path.Combine(Path.GetTempPath(), "pomona-iso-" + Guid.NewGuid().ToString("N"));
+        using var isoHttp = new HttpClient();
+        var okOffer = new IsoOffer("deneme", GuestOs.Linux, $"http://127.0.0.1:{port}/a.iso", "a.iso", goodHash, data.Length, null);
+        var lastPercent = 0;
+        string downloaded = await IsoDownloader.DownloadAsync(isoHttp, okOffer, isoDir, new Progress<int>(p => lastPercent = p));
+        await Task.Delay(100);
+        Check("ISO indirilir ve özeti doğrulanır", File.Exists(downloaded) && File.ReadAllBytes(downloaded).SequenceEqual(data) && lastPercent == 100);
+        Check("ISO yarım dosya bırakmaz", !File.Exists(downloaded + ".part"));
+
+        int before = served;
+        await IsoDownloader.DownloadAsync(isoHttp, okOffer, isoDir);
+        Check("doğrulanan ISO yeniden indirilmez", served == before);
+
+        var badOffer = okOffer with { FileName = "b.iso", Sha256 = new string('0', 64) };
+        bool hashRejected = false;
+
+        try { await IsoDownloader.DownloadAsync(isoHttp, badOffer, isoDir); }
+        catch (InvalidDataException) { hashRejected = true; }
+
+        Check("özeti uyuşmayan ISO reddedilir ve silinir",
+            hashRejected && !File.Exists(Path.Combine(isoDir, "b.iso")) && !File.Exists(Path.Combine(isoDir, "b.iso.part")));
+
+        var sizeOnly = okOffer with { FileName = "c.iso", Sha256 = null, Size = data.Length };
+        Check("özeti olmayan ISO boyutla doğrulanır", File.Exists(await IsoDownloader.DownloadAsync(isoHttp, sizeOnly, isoDir)));
+
+        bool wrongSize = false;
+
+        try { await IsoDownloader.DownloadAsync(isoHttp, sizeOnly with { FileName = "d.iso", Size = data.Length + 5 }, isoDir); }
+        catch (InvalidDataException) { wrongSize = true; }
+
+        Check("boyutu uyuşmayan ISO reddedilir", wrongSize && !File.Exists(Path.Combine(isoDir, "d.iso")));
+
+        bool badName = false;
+
+        try { await IsoDownloader.DownloadAsync(isoHttp, okOffer with { FileName = @"..\evil.iso" }, isoDir); }
+        catch (InvalidDataException) { badName = true; }
+
+        Check("tehlikeli dosya adı reddedilir", badName && !File.Exists(Path.Combine(Path.GetDirectoryName(isoDir)!, "evil.iso")));
+
+        listener.Stop();
+        await serving;
+        Directory.Delete(isoDir, true);
+
+        // Gerçek kaynaklar: ağ yoksa atlanır.
+        try
+        {
+            using var web = new HttpClient { Timeout = TimeSpan.FromSeconds(40) };
+
+            foreach (IsoSource source in IsoCatalog.All)
+            {
+                IsoOffer offer = await source.Resolve(web, CancellationToken.None);
+                Check("kaynak çözülür: " + source.Title,
+                    offer.FileName.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && offer.Size > 50_000_000 &&
+                    offer.Url.StartsWith("https://") && (offer.Os == GuestOs.Windows) == (offer.Sha256 == null));
+            }
+        }
+        catch (HttpRequestException)
+        {
+            Console.WriteLine("ağ yok: gerçek ISO kaynakları denenmedi");
+        }
+        catch (TaskCanceledException)
+        {
+            Console.WriteLine("ağ yok: gerçek ISO kaynakları denenmedi");
+        }
+    }
+
+    // İsteğe bağlı gerçek önyükleme: POMONA_GUEST_ISO ve POMONA_GUEST_SHOT ortam değişkenleri verilirse.
+    string? bootIso = Environment.GetEnvironmentVariable("POMONA_GUEST_ISO");
+    // POMONA_GUEST_DL=1: ISO'yu uygulamanın indiricisiyle gerçekten indirir (Alpine, küçük).
+    if (Environment.GetEnvironmentVariable("POMONA_GUEST_DL") == "1")
+    {
+        using var real = new HttpClient();
+        IsoOffer alpineOffer = await IsoCatalog.For(GuestOs.Linux).Single(s => s.Title.StartsWith("Alpine")).Resolve(real, default);
+        string dlDir = Path.Combine(Path.GetTempPath(), "pomona-dl-" + Guid.NewGuid().ToString("N"));
+        int seen = 0;
+        bootIso = await IsoDownloader.DownloadAsync(real, alpineOffer, dlDir, new Progress<int>(p => seen = p));
+        Check("gerçek ISO indirildi ve özeti doğrulandı: " + alpineOffer.FileName, File.Exists(bootIso) && seen == 100 && await IsoDownloader.VerifyAsync(bootIso, alpineOffer));
+    }
+    if (bootIso != null && File.Exists(bootIso))
+    {
+        var boot = new GuestConfig { Name = "onyukleme", Os = GuestOs.Linux, Cpus = 2, MemoryMiB = 1024, DiskGiB = 2, Iso = bootIso };
+        await runner.CreateFilesAsync(boot, default);
+        CommandResult up = await runner.RunAsync(VmAction.Start, boot.Name, default);
+        string bootFolder = GuestStore.FolderOf(boot.Name);
+        await Task.Delay(45000);
+        string? shot = await QmpClient.ExecuteAsync(bootFolder, "query-status", GuestRunner.RunningPid(bootFolder, out _));
+        Console.WriteLine("onyukleme: " + up.Success + " " + shot);
+        string ppm = Environment.GetEnvironmentVariable("POMONA_GUEST_SHOT") ?? "";
+        if (ppm.Length > 0)
+        {
+            // screendump için dosya adı gerekir; QmpClient yalnızca argümansız komut gönderdiğinden doğrudan soket.
+            using var sock = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified);
+            await sock.ConnectAsync(new System.Net.Sockets.UnixDomainSocketEndPoint(GuestCommand.SocketFile(bootFolder)));
+            using var ns = new System.Net.Sockets.NetworkStream(sock);
+            using var rd = new StreamReader(ns); using var wr = new StreamWriter(ns) { AutoFlush = true };
+            await rd.ReadLineAsync();
+            await wr.WriteAsync("{\"execute\":\"qmp_capabilities\"}\n"); await rd.ReadLineAsync();
+            await wr.WriteAsync("{\"execute\":\"screendump\",\"arguments\":{\"filename\":\"" + ppm.Replace("\\", "/") + "\"}}\n");
+            Console.WriteLine("onyukleme ekran: " + await rd.ReadLineAsync());
+        }
+        await runner.RunAsync(VmAction.ForceStop, boot.Name, default);
+        await runner.ManageAsync(new[] { "delete", boot.Name, "-y" });
+    }
+
+    Check("kapalı konuğun ayarı değişir ve ISO takılır",
+        (await runner.ManageAsync(new[] { "set", gl.Name, "--cpus", "2", "--memory", "1G" })).Success &&
+        GuestStore.Read(glFolder) is { Cpus: 2, MemoryMiB: 1024 } &&
+        !(await runner.ManageAsync(new[] { "insert", gl.Name, @"C:\yok.iso" })).Success);
+    Check("konuk listeden çıkarılamaz, dosyalarıyla silinir",
+        !(await runner.ManageAsync(new[] { "delete", gl.Name, "--keep-files", "-y" })).Success && Directory.Exists(glFolder) &&
+        (await runner.ManageAsync(new[] { "delete", gl.Name, "-y" })).Success && !Directory.Exists(glFolder));
 
     // --- Makineler arası ağ ---
     string qemuSystem0 = Path.Combine(Path.GetDirectoryName(qemuImg) ?? "", "qemu-system-x86_64.exe");

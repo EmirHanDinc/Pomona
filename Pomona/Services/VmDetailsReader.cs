@@ -33,6 +33,9 @@ namespace Pomona.Services
             string folder = vm.FolderPath;
             string Setting(string key) => vm.Settings.GetValueOrDefault(key, "");
 
+            if (vm.Guest != null)
+                return ReadGuest(vm, folder);
+
             var sections = new List<DetailSection>
             {
                 Section(L.T("GENEL"),
@@ -75,6 +78,35 @@ namespace Pomona.Services
                 logTitle,
                 logText,
                 logDirectory);
+        }
+
+        private static VmDetails ReadGuest(VirtualMachine vm, string folder)
+        {
+            string iso = vm.Installer;
+
+            var sections = new List<DetailSection>
+            {
+                Section(L.T("GENEL"),
+                    (L.T("İşletim sistemi"), vm.Guest.ToString() ?? ""),
+                    (L.T("Makine klasörü"), folder)),
+                Section(L.T("DONANIM"),
+                    (L.T("İşlemci"), vm.CpuDisplay),
+                    (L.T("Bellek"), vm.MemoryDisplay)),
+                Section(L.T("DİSK"),
+                    (L.T("Disk dosyası"), vm.Disk),
+                    (L.T("Sanal boyut"), VirtualSize(folder, vm.Disk, "qcow2")),
+                    (L.T("Ana makinede kapladığı"), vm.DiskFileBytes is long used ? Size(used) : ""),
+                    (L.T("Kurulum imajı"), iso.Length == 0 ? L.T("Takılı değil") : iso)),
+                Section(L.T("AĞ, SES VE GÖRÜNTÜ"),
+                    (L.T("Ağ"), Toggle(vm, vm.NetworkEnabled)),
+                    (L.T("Ses"), Toggle(vm, vm.AudioEnabled)),
+                    (L.T("Grafik altyapısı"), vm.Graphics))
+            };
+
+            (string logTitle, string logText) = NewestLog(folder);
+
+            return new VmDetails(
+                sections, ReadConfig(Path.Combine(folder, GuestStore.FileName)), logTitle, logText, folder);
         }
 
         private static DetailSection Section(
